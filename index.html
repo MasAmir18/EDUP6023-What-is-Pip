@@ -40,19 +40,14 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:#d6f2e4;font:600 1.1rem var(--head);pointer-events:none;transition:opacity .25s}
 #loading.done{opacity:0}
 
-/* ---------- page navigation styled like the Learn page ---------- */
+/* ---------- page navigation ---------- */
 #pageSteps{
-  flex:0 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;
+  flex:0 0 auto;display:flex;align-items:center;gap:12px;
   width:min(1040px,calc(100% - 24px));margin-inline:auto;
-  padding:8px 0 calc(16px + env(safe-area-inset-bottom,0px));
+  padding:6px 0 calc(10px + env(safe-area-inset-bottom,0px));
 }
-#pageSteps[hidden],#pageSteps .step-nav-box[hidden]{display:none}
-#pageSteps .step-nav-box{
-  display:flex;align-items:center;padding:8px 24px;background:rgba(7,38,32,.82);
-  border:4px solid var(--gold);border-radius:24px;
-  box-shadow:0 7px 0 var(--gold-d),0 14px 28px rgba(0,0,0,.4);
-}
-#pageNextBox{justify-content:flex-end}
+#pageSteps[hidden],#pageSteps .btn-gold[hidden]{display:none}
+#pageNextBtn{margin-inline-start:auto}
 #pageSteps .btn-gold{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:44px;padding:10px 22px;border:3px solid var(--wood-d);border-radius:16px;
@@ -62,10 +57,9 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 }
 #pageSteps .btn-gold:hover{filter:brightness(1.04)}
 #pageSteps .btn-gold:active{transform:translateY(4px);box-shadow:0 0 0 var(--wood-d)}
-#pageSteps:not([hidden]) ~ :is(#toast,#musicPrompt){bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+#pageSteps:not([hidden]) ~ :is(#toast,#musicPrompt){bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 @media (max-width:520px){
-  #pageSteps{width:calc(100% - 16px);gap:12px}
-  #pageSteps .step-nav-box{padding:6px 8px;border-radius:20px}
+  #pageSteps{width:calc(100% - 16px)}
   #pageSteps .btn-gold{padding:8px 14px;font-size:.92rem}
 }
 
@@ -161,12 +155,8 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
   <div id="loading">Loading page…</div>
 </main>
 <nav id="pageSteps" aria-label="Page navigation" hidden>
-  <div class="step-nav-box">
-    <button class="btn-gold" id="pagePrevBtn" type="button" aria-label="Previous page"><span aria-hidden="true">⬅</span> Previous</button>
-  </div>
-  <div class="step-nav-box" id="pageNextBox">
-    <button class="btn-gold" id="pageNextBtn" type="button" aria-label="Next page">Next <span aria-hidden="true">➡</span></button>
-  </div>
+  <button class="btn-gold" id="pagePrevBtn" type="button" aria-label="Previous page"><span aria-hidden="true">⬅</span> Previous</button>
+  <button class="btn-gold" id="pageNextBtn" type="button" aria-label="Next page">Next <span aria-hidden="true">➡</span></button>
 </nav>
 <button type="button" id="musicPrompt" hidden>🎵 Tap here to start the music</button>
 
@@ -404,7 +394,6 @@ var Music = (function(){
   var prevBtn = document.getElementById('prevBtn'), nextBtn = document.getElementById('nextBtn');
   var pageSteps = document.getElementById('pageSteps');
   var pagePrevBtn = document.getElementById('pagePrevBtn'), pageNextBtn = document.getElementById('pageNextBtn');
-  var pageNextBox = document.getElementById('pageNextBox');
   var pagesWithSteps = new Set(['#page4', '#page6', '#page7', '#page8', '#page9',
     '#operation-nightfall', '#page10', '#page11', '#dskp', '#references']);
   var cur = 0, frame = null, pendingByStudent = new Map();
@@ -536,11 +525,11 @@ var Music = (function(){
     nextBtn.disabled = cur >= N;      // last page has no next
     nextBtn.hidden = nextBtn.disabled;
     pageSteps.hidden = !pagesWithSteps.has(PAGE_META[cur - 1].hash);
-    pageNextBox.hidden = nextBtn.disabled;
+    pageNextBtn.hidden = nextBtn.disabled;
     if (active === nextBtn && nextBtn.hidden) prevBtn.focus();
     else if (pageSteps.contains(active)) {
       if (pageSteps.hidden) nextBtn.focus();
-      else if (active === pageNextBtn && pageNextBox.hidden) pagePrevBtn.focus();
+      else if (active === pageNextBtn && pageNextBtn.hidden) pagePrevBtn.focus();
     }
   }
   function go(n){
