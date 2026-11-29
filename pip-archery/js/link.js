@@ -2,7 +2,7 @@ import {iceServers} from './network-config.js';
 
 const PROTOCOL=1;
 const id=()=>crypto.getRandomValues(new Uint32Array(3)).reduce((str,n)=>str+n.toString(16).padStart(8,'0'),'');
-export const makePeer=()=>new globalThis.Peer({config:{iceServers}});
+export const makePeer=()=>new globalThis.Peer(iceServers.length?{config:{iceServers,sdpSemantics:'unified-plan'}}:{});
 export const sessionPattern=/^[a-f0-9]{24}$/;
 export const freshToken=id;
 

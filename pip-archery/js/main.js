@@ -27,7 +27,7 @@ document.addEventListener('keydown',()=>audio.start(),{once:true});
 const host=new HostLink((state,message)=>{
   const connected=state==='connected',reconnecting=state==='reconnecting';
   $('connection').textContent=connected?'Phone paired':reconnecting?'Reconnecting…':'Connect phone';
-  $('input-status').textContent=connected?'Phone paired':reconnecting?'Phone reconnecting':'Mouse & keyboard ready';
+  $('input-status').textContent=connected?'Phone paired':reconnecting?'Phone reconnecting':world?.software?'Compatibility graphics · Mouse & keyboard ready':'Mouse & keyboard ready';
   if(modal==='pair')renderPair(message);
 }, (action,point)=>{
   if(action==='aim'){Object.assign(phoneAim,point);usingPhone=true;}
@@ -48,6 +48,7 @@ addEventListener('pagehide',()=>host.reset(false));
 try{
   world=new World($('scene'));
   world.quality(settings.quality);
+  if(world.software)$('input-status').textContent='Compatibility graphics · Mouse & keyboard ready';
   world.load(levels[0],0);
 }catch(error){
   console.error(error);

@@ -1,4 +1,5 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+import {CompatRenderer} from './compat-renderer.js';
 
 const clamp=T.MathUtils.clamp;
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -112,7 +113,10 @@ const froth=new T.MeshBasicMaterial({color:0xd8fffa,transparent:true,opacity:.46
 export class World {
   constructor(container) {
     this.container=container;
-    this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+    const canvas=document.createElement('canvas');
+    const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+    this.software=!context;
+    this.renderer=context?new T.WebGLRenderer({canvas,context,antialias:true}):new CompatRenderer(container);
     this.renderer.outputColorSpace=T.SRGBColorSpace;
     this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.27;
     this.renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -475,6 +479,7 @@ export class World {
     this.camera.lookAt(look);
     this.camera.fov=T.MathUtils.lerp(this.camera.fov,playing?(wide?65:49-draw*3):50,easing);
     this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene,this.camera);
+    this.scene.updateMatrixWorld();
+    this.renderer.render(this.scene,this.camera,this,state);
   }
 }

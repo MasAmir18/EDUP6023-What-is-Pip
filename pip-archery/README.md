@@ -20,9 +20,9 @@ In Google Sites, choose **Insert → Embed → By URL** and paste the standalone
 
 - Keep the computer game tab and phone controller open during play. The QR code has a fresh room and session token.
 - If iPhone or Android permits motion, enable it with the controller button. Use **Calibrate** again after rotating the phone. If motion access is denied or unavailable, use touch aiming.
-- QR pairing uses PeerJS Cloud for signalling and WebRTC for control data. Both devices require internet access for pairing. Some institutional Wi-Fi, VPN, or mobile network combinations require TURN. No TURN relay is configured by default. A managed credential service can supply scoped TURN credentials and server URLs through `js/network-config.js`. Avoid publishing permanent TURN credentials.
+- QR pairing uses PeerJS Cloud for signalling and WebRTC for control data. Both devices require internet access for pairing. Some institutional Wi-Fi, VPN, or mobile network combinations require TURN. PeerJS supplies its shared default relay configuration. This project has no dedicated TURN relay. A managed credential service can supply scoped TURN credentials and server URLs through `js/network-config.js`. Avoid publishing permanent TURN credentials.
 - If a connection drops, the game pauses and cancels any unfinished draw. The phone retries the original session. If that fails, generate a new QR code or choose desktop controls.
-- If WebGL initialization fails, enable hardware acceleration in a supported desktop browser and reopen the game.
+- If WebGL 2 is unavailable, the game renders a simplified view on Canvas while keeping the same 3D projectile simulation. Enable hardware acceleration to see the full scene.
 
 ## Scoreboard
 
@@ -30,4 +30,4 @@ Records stay on the current browser by default. For a separate classroom spreads
 
 ## Dependencies and assets
 
-Three.js 0.160.1 (MIT), PeerJS 1.5.5 (MIT), and qrcode-generator 1.4.4 (MIT) load from jsDelivr. DM Sans and Fraunces are loaded from Google Fonts with local browser fallbacks. The 3D environment, hatless Pip model, educational clue illustrations, and synthesized audio are original to this game. The course thumbnails are generated illustrations.
+Three.js 0.160.1 (MIT), PeerJS 1.5.5 (MIT), and qrcode-generator 1.4.4 (MIT) load from jsDelivr. DM Sans and Fraunces are loaded from Google Fonts with local browser fallbacks. The 3D environment, hatless Pip model, educational clue illustrations, and synthesized audio are original to this game. The course thumbnails and the compatibility menu background are generated illustrations.
