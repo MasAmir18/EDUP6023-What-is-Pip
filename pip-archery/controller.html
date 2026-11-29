@@ -1,38 +1,60 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#103630">
-  <title>Pip · Phone Controller</title>
-  <link rel="stylesheet" href="css/game.css">
-  <link rel="stylesheet" href="css/controller.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-  <script type="module" src="js/controller.js"></script>
-</head>
-<body class="controller">
-  <main class="remote">
-    <header class="remote-top">
-      <div class="brand"><span class="brand-mark">P</span><span>PIP <small>ARCHERY RESORT</small></span></div>
-      <span id="latency" class="signal">Offline</span>
-    </header>
-    <h1>Phone controller</h1>
-    <p id="status" role="status">Waiting to pair.</p>
-    <form id="manual">
-      <label for="code">Pairing code</label><input id="code" placeholder="Paste the game’s pairing code" autocomplete="off" spellcheck="false">
-      <button class="gold">Pair phone</button>
-    </form>
-    <div id="remote-controls" hidden>
-      <div class="preview" id="preview" aria-label="Live aim preview"><i></i><span id="aim-dot"></span><small id="sensor">Touch aiming · drag here</small></div>
-      <div class="modes">
-        <button class="glass" id="motion">Enable motion</button><button class="glass" id="touch">Use touch</button><button class="glass" id="calibrate">Calibrate</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#103630" />
+    <title>Pip · Phone Controller</title>
+    <link rel="stylesheet" href="css/game.css?v=3" />
+    <link rel="stylesheet" href="css/controller.css?v=3" />
+    <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <script type="module" src="js/controller.js?v=3"></script>
+  </head>
+  <body class="controller">
+    <main class="remote">
+      <header class="remote-top">
+        <div class="brand">
+          <span class="brand-mark">P</span><span>PIP <small>ARCHERY RESORT</small></span>
+        </div>
+        <span id="latency" class="signal">Offline</span>
+      </header>
+      <h1>Phone controller</h1>
+      <p id="status" role="status">Waiting to pair.</p>
+      <form id="manual">
+        <label for="code">Pairing code</label
+        ><input
+          id="code"
+          placeholder="Paste the game’s pairing code"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="gold">Pair phone</button>
+      </form>
+      <div id="remote-controls" hidden>
+        <div class="preview" id="preview" aria-label="Live aim preview">
+          <i></i><span id="aim-dot"></span><small id="sensor">Touch aiming · drag here</small>
+        </div>
+        <div class="modes">
+          <button class="glass" id="motion">Enable motion</button
+          ><button class="glass" id="touch">Use touch</button
+          ><button class="glass" id="calibrate">Calibrate</button>
+        </div>
+        <p id="instruction">Drag across the preview to aim.</p>
+        <details>
+          <summary>Aim settings</summary>
+          <label
+            >Sensitivity
+            <input id="sensitivity" type="range" min=".55" max="2.4" value="1" step=".05" /></label
+          ><label><input id="invert-x" type="checkbox" /> Invert horizontal movement</label
+          ><label><input id="invert-y" type="checkbox" /> Invert vertical movement</label
+          ><label><input id="vibrate" type="checkbox" checked /> Vibrate on impact</label>
+        </details>
+        <button class="draw gold" id="draw" disabled>Hold to draw <span>Release to shoot</span></button>
+        <progress id="tension" max="1" value="0" aria-label="Bow tension"></progress>
+        <footer>
+          <span id="session"></span><button id="leave" class="text-button">Disconnect</button>
+        </footer>
       </div>
-      <p id="instruction">Drag across the preview to aim.</p>
-      <details><summary>Aim settings</summary><label>Sensitivity <input id="sensitivity" type="range" min=".55" max="2.4" value="1" step=".05"></label><label><input id="invert-x" type="checkbox"> Invert horizontal movement</label><label><input id="invert-y" type="checkbox"> Invert vertical movement</label><label><input id="vibrate" type="checkbox" checked> Vibrate on impact</label></details>
-      <button class="draw gold" id="draw" disabled>Hold to draw <span>Release to shoot</span></button>
-      <progress id="tension" max="1" value="0" aria-label="Bow tension"></progress>
-      <footer><span id="session"></span><button id="leave" class="text-button">Disconnect</button></footer>
-    </div>
-  </main>
-</body>
+    </main>
+  </body>
 </html>
