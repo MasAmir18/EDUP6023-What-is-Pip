@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b192d" />
+    <meta
+      name="description"
+      content="Join Pip at five bowling venues. Read the picture and roll into the lane with the preposition that fits."
+    />
+    <title>Pip · Preposition Bowling Resort</title>
+    <link rel="stylesheet" href="css/bowling.css?v=1" />
+    <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script type="module" src="js/main.js?v=1"></script>
+  </head>
+  <body>
+    <header class="header shell">
+      <a class="brand" href="../" target="_top"
+        ><span class="brand-icon" aria-hidden="true">P</span
+        ><span>PIP<small>LANGUAGE EXPLORER QUEST</small></span></a
+      >
+      <nav class="tools" aria-label="Game tools">
+        <a class="text standalone" href="./" target="_blank" rel="noopener">Open full game</a>
+        <button class="text" data-open="help">How to play</button>
+        <button class="text" data-open="collection">Ball collection</button>
+        <button class="quiet settings-trigger" data-open="settings">Settings</button>
+      </nav>
+      <div class="in-game-tools" hidden>
+        <button class="quiet" id="game-phone" data-open="pair">Connect phone</button>
+        <button class="quiet" id="pause" data-open="pause">Pause</button>
+      </div>
+    </header>
+    <main>
+      <section id="menu" class="shell home">
+        <div class="hero">
+          <div class="hero-inner">
+            <p class="eyebrow"><i></i> PIP'S SPORTS RESORT</p>
+            <h1>Preposition<br /><em>Bowling Resort</em></h1>
+            <p class="intro">Read the picture and roll into the lane with the word that fits.</p>
+            <div class="actions">
+              <button class="primary" id="play">
+                Play selected venue <span aria-hidden="true">→</span>
+              </button>
+              <button class="outline" data-open="pair" id="menu-phone">Connect phone</button>
+            </div>
+            <button class="text leader" data-open="leaderboard">
+              View local leaderboard <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <span class="venue-badge" id="venue-badge">Oceanfront</span>
+        </div>
+        <div class="venues-heading">
+          <h2>Choose a venue</h2>
+          <span>All five open for assessment</span>
+        </div>
+        <div id="venues" class="venues" aria-label="Bowling venues"></div>
+        <footer class="menu-footer">
+          <span><i></i> <span id="input-status">Mouse &amp; keyboard ready</span></span
+          ><span>LANGUAGE EXPLORER QUEST</span>
+        </footer>
+      </section>
+
+      <section id="game" class="game" hidden aria-label="Bowling game">
+        <div id="court" aria-hidden="true"></div>
+        <div
+          id="range"
+          tabindex="0"
+          role="region"
+          aria-label="Move left or right to aim. Hold and release Space or the pointer to bowl."
+        ></div>
+        <div class="prompt">
+          <canvas
+            id="clue"
+            width="250"
+            height="148"
+            role="img"
+            aria-label="Spatial relationship clue"
+          ></canvas>
+          <div>
+            <p id="progress" class="eyebrow"></p>
+            <h2 id="question"></h2>
+          </div>
+        </div>
+        <div id="lane-labels" class="lane-labels" aria-label="Answer lanes"></div>
+        <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+        <footer class="game-footer">
+          <span>Score <strong id="score">0</strong></span>
+          <span>Streak <strong id="streak">0</strong></span>
+          <span>Grammar <strong id="accuracy">—</strong></span>
+          <span>Pins <strong id="pins">0</strong></span>
+          <span id="gesture-status">Aim and hold to bowl</span>
+          <label>Power <progress id="power" max="1" value="0"></progress></label>
+        </footer>
+      </section>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <button class="quiet" id="close-dialog" aria-label="Close">×</button>
+      </div>
+      <div id="dialog-body"></div>
+    </dialog>
+    <noscript>This game requires JavaScript.</noscript>
+  </body>
+</html>

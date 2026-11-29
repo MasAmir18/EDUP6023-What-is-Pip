@@ -11,9 +11,10 @@ export const sessionPattern = /^[a-f0-9]{24}$/;
 export const freshToken = id;
 
 export class HostLink {
-  constructor(update, input) {
+  constructor(update, input, controllerURL = new URL('../controller.html', import.meta.url)) {
     this.update = update;
     this.input = input;
+    this.controllerURL = controllerURL;
     this.state = 'idle';
     this.epoch = 0;
     this.monitor = setInterval(() => {
@@ -53,7 +54,7 @@ export class HostLink {
       clearTimeout(this.startTimer);
       if (!this.url) {
         this.token = id();
-        this.url = new URL('../controller.html', import.meta.url);
+        this.url = new URL(this.controllerURL);
         this.url.searchParams.set('room', peerId);
         this.url.searchParams.set('key', this.token);
       }
@@ -137,7 +138,10 @@ export class HostLink {
         this.input('draw');
       } else if ((msg.type === 'release' || msg.type === 'cancel') && client.draw === msg.draw) {
         client.draw = null;
-        this.input(msg.type);
+        const shot = Number.isFinite(msg.power) && Number.isFinite(msg.spin)
+          ? { power: Math.min(1, Math.max(0, msg.power)), spin: Math.min(1, Math.max(-1, msg.spin)) }
+          : undefined;
+        this.input(msg.type, shot);
       } else if (msg.type === 'recenter') {
         this.input('recenter');
       }

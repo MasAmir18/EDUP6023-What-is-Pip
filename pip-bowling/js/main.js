@@ -1,0 +1,823 @@
+import { HostLink } from '../../pip-archery/js/link.js?bowling=1';
+import { drawClue, questions } from '../../pip-archery/js/levels.js?v=4';
+import { Audio } from '../../pip-archery/js/audio.js?v=4';
+import { courses, balls, bonusCourse } from './courses.js?v=1';
+import { BowlingPhysics, CENTERS, PIN_Z } from './physics.js?v=1';
+import { Venue } from './venue.js?v=1';
+import { scoreboardURL } from './scoreboard-config.js?v=1';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const load = (name, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem('pip-bowling-' + name)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const save = (name, value) => {
+  try {
+    localStorage.setItem('pip-bowling-' + name, JSON.stringify(value));
+  } catch {}
+};
+const config = {
+  graphics: 'medium',
+  music: 0.5,
+  effects: 0.8,
+  assist: true,
+  cinematic: true,
+  voice: false,
+  timed: false,
+  ...load('settings', {}),
+};
+const records = load('records', {});
+let paint = clamp(Number(load('paint', 0)) || 0, 0, balls.length - 1);
+const audio = new Audio(config);
+const range = $('range'),
+  dialog = $('dialog'),
+  body = $('dialog-body');
+let selected = 0,
+  venue,
+  physics,
+  list = [],
+  current = 0,
+  modal = '',
+  phase = 'menu',
+  gesture = 0,
+  aim = 0,
+  goalAim = 0,
+  phoneAim = 0,
+  phonePose = 0;
+let pointer = null,
+  source = null,
+  chargedAt = 0,
+  lastX = 0,
+  desktopSpin = 0,
+  usingPhone = false,
+  wantsPhone = false,
+  paused = false,
+  lastFrame = 0,
+  elapsed = 0,
+  deadline = 0;
+let labelElements = [],
+  q,
+  shotsForFrame = 0,
+  firstCorrect = false,
+  bonus = false,
+  bestTotal = 0,
+  shotContact = false;
+let stats,
+  started,
+  pauseAt,
+  pauseTime = 0,
+  lastResults;
+const maxScore = () => Math.max(0, ...Object.values(records).map((record) => record.score || 0));
+document.body.classList.toggle('embedded', window.top !== window.self);
+document.addEventListener('pointerdown', () => audio.start(), { once: true });
+document.addEventListener('keydown', () => audio.start(), { once: true });
+
+const host = new HostLink(
+  (state, message) => {
+    const linked = state === 'connected';
+    const caption = linked
+      ? 'Phone paired'
+      : state === 'reconnecting'
+        ? 'Reconnecting…'
+        : 'Connect phone';
+    $('menu-phone').textContent = caption;
+    $('game-phone').textContent = caption;
+    $('input-status').textContent = linked ? 'Phone paired' : 'Mouse & keyboard ready';
+    if (modal === 'pair') pairing(message);
+  },
+  (action, payload) => {
+    if (action === 'aim') {
+      phoneAim = payload.x * 2 - 1;
+      phonePose = payload.y * 2 - 1;
+      if (wantsPhone && source !== 'pointer' && source !== 'keys') {
+        usingPhone = true;
+        goalAim = phoneAim;
+      }
+    }
+    if (action === 'recenter') {
+      phoneAim = 0;
+      if (usingPhone) goalAim = 0;
+    }
+    if (action === 'draw') {
+      usingPhone = true;
+      wantsPhone = true;
+      goalAim = phoneAim;
+      begin('phone');
+    }
+    if (action === 'release' && source === 'phone') {
+      if (payload) {
+        goalAim = phoneAim;
+        roll('phone', payload);
+      } else cancel();
+    }
+    if (action === 'cancel' && source === 'phone') cancel();
+    if (action === 'disconnect') {
+      wantsPhone = false;
+      usingPhone = false;
+      if (source === 'phone') cancel();
+    }
+    if (action === 'lost' && usingPhone) {
+      usingPhone = false;
+      cancel();
+      if (!['menu', 'results', 'celebrate'].includes(phase))
+        open('pair', 'Phone connection lost. The game is paused while it reconnects.');
+    }
+  },
+  new URL('../controller.html', import.meta.url),
+);
+addEventListener('pagehide', () => host.reset(false));
+
+function renderVenues() {
+  $('venues').replaceChildren(
+    ...courses.map((course, i) => {
+      const button = document.createElement('button');
+      button.className = 'venue';
+      button.setAttribute('aria-pressed', String(i === selected));
+      button.style.setProperty('--thumb', 'url(assets/venue-' + (i + 1) + '.webp)');
+      const title = document.createElement('b'),
+        sub = document.createElement('small');
+      title.textContent = course.name;
+      const record = records[i];
+      sub.textContent = record
+        ? course.difficulty + ' · ' + record.score + ' pts · ' + '★'.repeat(record.stars)
+        : course.difficulty + ' · ' + course.theme.toLowerCase();
+      button.append(title, sub);
+      button.onclick = () => {
+        selected = i;
+        renderVenues();
+        $('venues').children[i].focus();
+      };
+      return button;
+    }),
+  );
+  $('venue-badge').textContent = courses[selected].theme.toLowerCase();
+}
+renderVenues();
+$('play').onclick = start;
+
+const headings = {
+  help: 'How to play',
+  collection: 'Ball collection',
+  settings: 'Settings',
+  pair: 'Connect your phone',
+  leaderboard: 'Local leaderboard',
+  pause: 'Paused',
+  results: 'Venue results',
+};
+document
+  .querySelectorAll('[data-open]')
+  .forEach((button) => (button.onclick = () => open(button.dataset.open)));
+$('close-dialog').onclick = close;
+dialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  close();
+});
+function pause(value) {
+  if (!['menu', 'results', 'celebrate'].includes(phase) && value !== paused) {
+    if (value) {
+      pauseAt = performance.now();
+      cancel();
+      host.event('pause');
+    } else {
+      pauseTime += performance.now() - pauseAt;
+      range.focus({ preventScroll: true });
+    }
+    paused = value;
+  }
+}
+function close() {
+  if (dialog.open) dialog.close();
+  const previous = modal;
+  modal = '';
+  if (previous === 'results') {
+    menu();
+    return;
+  }
+  pause(false);
+}
+function open(name, message) {
+  modal = name;
+  $('dialog-title').textContent =
+    name === 'results' && selected === 4 ? 'Championship results' : headings[name];
+  if (name === 'pair') {
+    pairing(message);
+    if (host.state === 'idle') host.start();
+  }
+  if (name === 'help') {
+    body.innerHTML =
+      '<p>Study the clue above the lanes. Bowl into the lane labelled with the preposition that fits. The next question appears automatically.</p><ol><li><b>Mouse or touch:</b> Move left or right to aim. Hold to build power, then release to bowl.</li><li><b>Keyboard:</b> Aim with A/D or the arrow keys. Hold and release Space. R centres aim and Escape pauses.</li><li><b>Phone:</b> Pair it, enable motion, and calibrate. Hold the BOWL button, move back and then gently forward, and let go of the button. Keep the phone in your hand.</li></ol><p>A gutter ball gives you another try. Bowl down all the pins in the correct lane for a Grammar Strike, or clear the rest on a second roll for a Grammar Spare.</p>';
+  }
+  if (name === 'pause') {
+    body.innerHTML =
+      '<p>Resume at the same question or return to choose another venue.</p><div class="dialog-actions"><button id="resume" class="primary">Resume game</button><button class="quiet" id="restart">Restart venue</button><button class="quiet" id="quit">Main menu</button></div>';
+    $('resume').onclick = close;
+    $('restart').onclick = start;
+    $('quit').onclick = menu;
+  }
+  if (name === 'settings') settings();
+  if (name === 'collection') collection();
+  if (name === 'leaderboard') leaderboard();
+  if (name === 'results') results();
+  pause(true);
+  if (!dialog.open) dialog.showModal();
+}
+function pairing(message) {
+  body.replaceChildren();
+  const p = document.createElement('p');
+  p.setAttribute('role', 'status');
+  p.textContent =
+    message ||
+    ({
+      connected: 'Phone paired. Calibrate motion or use touch on your phone.',
+      starting: 'Contacting the pairing service…',
+      reconnecting: 'Phone disconnected. Waiting for it to reconnect…',
+      ready: 'Scan on your phone. Enable motion and calibrate, or use touch aiming.',
+      error: 'Pairing service unavailable. Generate a new code or use desktop controls.',
+    }[host.state] ??
+      'Preparing a session…');
+  body.append(p);
+  if (host.url && host.state !== 'connected') {
+    if (globalThis.qrcode) {
+      const qr = globalThis.qrcode(0, 'M');
+      qr.addData(host.url.href);
+      qr.make();
+      const box = document.createElement('div');
+      box.className = 'qr';
+      const img = document.createElement('img');
+      img.src = qr.createDataURL(5, 9);
+      img.alt = 'Scan to open the Bowling controller on your phone';
+      box.append(img);
+      body.append(box);
+    }
+    const link = document.createElement('a');
+    link.href = host.url.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Open standalone controller';
+    body.append(link);
+    const code = document.createElement('p');
+    code.className = 'code';
+    code.textContent =
+      'Manual code ' + host.url.searchParams.get('room') + '.' + host.url.searchParams.get('key');
+    body.append(code);
+  }
+  const buttons = document.createElement('div');
+  buttons.className = 'dialog-actions';
+  const go = button(
+    host.state === 'connected' ? 'Back to bowling' : 'Use desktop controls',
+    'primary',
+    () => {
+      if (host.state === 'connected') {
+        wantsPhone = true;
+        usingPhone = true;
+      } else {
+        host.reset();
+        wantsPhone = false;
+        usingPhone = false;
+      }
+      close();
+    },
+  );
+  buttons.append(go);
+  if (['connected', 'error', 'reconnecting'].includes(host.state)) {
+    const linked = host.state === 'connected';
+    buttons.append(
+      button(linked ? 'Disconnect phone' : 'Generate new code', 'quiet', () => {
+        host.reset();
+        if (!linked) host.start();
+      }),
+    );
+  }
+  body.append(buttons);
+}
+function button(text, kind, action) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.className = kind;
+  b.onclick = action;
+  return b;
+}
+function settings() {
+  body.innerHTML =
+    '<div class="settings"><label>Graphics <select id="graphics"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><label>Music <input id="music" type="range" min="0" max="1" step=".05"></label><label>Sound effects <input id="effects" type="range" min="0" max="1" step=".05"></label><label>Lane aiming guide <input id="assist" type="checkbox"></label><label>Follow the ball <input id="cinematic" type="checkbox"></label><label>Read Pip’s feedback aloud <input id="voice" type="checkbox"></label><label>Timed championship bonus <input id="timed" type="checkbox"></label><button id="fullscreen" class="quiet">Toggle fullscreen</button></div>';
+  for (const key of Object.keys(config)) {
+    const input = $(key);
+    if (input.type === 'checkbox') input.checked = config[key];
+    else input.value = config[key];
+    input.oninput = () => {
+      config[key] =
+        input.type === 'checkbox'
+          ? input.checked
+          : input.type === 'range'
+            ? Number(input.value)
+            : input.value;
+      save('settings', config);
+      if (key === 'graphics') venue?.quality(config.graphics);
+    };
+  }
+  $('fullscreen').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      $('fullscreen').textContent = 'Fullscreen unavailable here. Open the full game tab.';
+    }
+  };
+}
+function collection() {
+  body.replaceChildren();
+  const p = document.createElement('p');
+  p.textContent = 'Set a new best venue score to unlock bowling balls.';
+  body.append(p);
+  const gallery = document.createElement('div');
+  gallery.className = 'collection';
+  const best = maxScore();
+  balls.forEach((ball, i) => {
+    const card = button('', 'ball-card', () => {
+      paint = i;
+      save('paint', i);
+      collection();
+    });
+    card.disabled = best < ball.score;
+    card.setAttribute('aria-pressed', String(i === paint));
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.setProperty('--paint', ball.color);
+    const info = document.createElement('span'),
+      name = document.createElement('b'),
+      caption = document.createElement('small');
+    name.textContent = ball.name;
+    caption.textContent = card.disabled
+      ? 'Unlock at ' + ball.score + ' pts'
+      : i === paint
+        ? 'Equipped'
+        : 'Unlocked';
+    info.append(name, caption);
+    card.append(swatch, info);
+    gallery.append(card);
+  });
+  body.append(gallery);
+}
+function leaderboard() {
+  body.replaceChildren();
+  const p = document.createElement('p');
+  p.textContent = 'Best scores on this browser.';
+  body.append(p);
+  const list = document.createElement('ol');
+  Object.entries(records)
+    .sort(([, a], [, b]) => b.score - a.score)
+    .forEach(([index, record]) => {
+      if (!courses[index]) return;
+      const item = document.createElement('li');
+      item.textContent = courses[index].name + ' · ' + record.score + ' points';
+      list.append(item);
+    });
+  if (!list.children.length) {
+    p.textContent = 'Finish a venue to record your first score.';
+    return;
+  }
+  body.append(list);
+}
+
+function menu() {
+  cancel();
+  phase = 'menu';
+  paused = false;
+  modal = '';
+  if (dialog.open) dialog.close();
+  document.body.classList.remove('playing');
+  $('menu').hidden = false;
+  $('game').hidden = true;
+  document.querySelector('.in-game-tools').hidden = true;
+  renderVenues();
+}
+function start() {
+  cancel();
+  if (dialog.open) dialog.close();
+  modal = '';
+  document.body.classList.add('playing');
+  $('menu').hidden = true;
+  $('game').hidden = false;
+  document.querySelector('.in-game-tools').hidden = false;
+  if (!venue) venue = new Venue($('court'));
+  venue.resize();
+  venue.quality(config.graphics);
+  venue.load(courses[selected], selected);
+  phase = 'ready';
+  paused = false;
+  pauseTime = 0;
+  elapsed = 0;
+  started = performance.now();
+  current = 0;
+  bonus = false;
+  bestTotal = maxScore();
+  aim = goalAim = phoneAim = 0;
+  gesture = 0;
+  desktopSpin = 0;
+  wantsPhone = host.state === 'connected';
+  usingPhone = wantsPhone;
+  stats = {
+    score: 0,
+    streak: 0,
+    bestStreak: 0,
+    correct: 0,
+    wrong: 0,
+    misses: 0,
+    pins: 0,
+    strikes: 0,
+    spares: 0,
+    rolls: 0,
+    bonus: false,
+    seconds: 0,
+  };
+  list = questions(courses[selected]);
+  nextFrame();
+  range.focus({ preventScroll: true });
+}
+function nextFrame() {
+  if (!bonus && current === list.length) {
+    if (selected === 4 && stats.correct >= 3) {
+      bonus = true;
+      stats.bonus = true;
+      list.push(questions(bonusCourse)[0]);
+    } else {
+      finish();
+      return;
+    }
+  } else if (current === list.length) {
+    finish();
+    return;
+  }
+  q = list[current];
+  phase = 'ready';
+  shotsForFrame = 0;
+  firstCorrect = false;
+  gesture = 0;
+  $('feedback').hidden = true;
+  $('progress').textContent = bonus
+    ? '100-pin bonus · 25 pins per lane'
+    : courses[selected].name + ' · ' + (current + 1) + ' / 4';
+  $('question').textContent = q.prompt;
+  drawClue($('clue'), q.word);
+  $('clue').setAttribute(
+    'aria-label',
+    'Illustrated clue. An apple is shown relative to ' + q.prompt.split('___ ')[1],
+  );
+  physics = new BowlingPhysics(courses[selected], bonus);
+  venue.reset(physics);
+  labelElements = q.options.map((option) => {
+    const label = document.createElement('span');
+    label.className = 'lane-word';
+    label.textContent = option;
+    return label;
+  });
+  $('lane-labels').replaceChildren(...labelElements);
+  hud();
+}
+function hud() {
+  $('score').textContent = stats.score;
+  $('streak').textContent = stats.streak;
+  $('pins').textContent = stats.pins;
+  const answers = stats.correct + stats.wrong;
+  $('accuracy').textContent = answers ? Math.round((stats.correct / answers) * 100) + '%' : '—';
+}
+function begin(which) {
+  if (paused || phase !== 'ready' || source) return;
+  source = which;
+  chargedAt = performance.now();
+  desktopSpin = 0;
+  $('feedback').hidden = true;
+  audio.cue('draw');
+}
+function cancel() {
+  source = null;
+  pointer = null;
+  gesture = 0;
+  $('power').value = 0;
+}
+function roll(which, shot) {
+  if (source !== which) return;
+  const power = shot?.power ?? clamp((performance.now() - chargedAt) / 930, 0.14, 1),
+    spin = shot?.spin ?? desktopSpin;
+  cancel();
+  if (paused || phase !== 'ready') return;
+  const direction = which === 'phone' ? phoneAim : goalAim;
+  phase = 'rolling';
+  stats.rolls++;
+  shotContact = false;
+  physics.roll(direction, power, spin, config.assist);
+  gesture = 1;
+  audio.cue('release');
+  audio.tone(66, 0.85, config.effects * 0.05, 'triangle', 0, 38);
+}
+function say(title, detail) {
+  const panel = $('feedback');
+  panel.replaceChildren();
+  const headline = document.createElement('b'),
+    copy = document.createElement('p');
+  headline.textContent = title;
+  copy.textContent = detail;
+  panel.append(headline, copy);
+  panel.hidden = false;
+  audio.say(title + '. ' + detail);
+}
+function feedback(result) {
+  const { lane, laneFallen, added } = result;
+  stats.pins += added;
+  gesture = 0;
+  if (lane < 0) {
+    stats.misses++;
+    hud();
+    say('Gutter ball', 'No answer lane reached. Aim again to retry.');
+    audio.cue('miss');
+    host.event('impact', 'miss');
+    phase = 'feedback';
+    deadline = elapsed + 1.52;
+    return;
+  }
+  shotsForFrame++;
+  const correct = q.options[lane] === q.word;
+  labelElements[lane].classList.add(correct ? 'correct' : 'wrong');
+  let caption,
+    detail = q.explanation,
+    spare = false,
+    strike = false;
+  if (shotsForFrame === 1) {
+    if (correct) {
+      firstCorrect = true;
+      stats.correct++;
+      stats.streak++;
+      stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
+      stats.score += 100 + Math.max(0, stats.streak - 1) * 10;
+    } else {
+      stats.wrong++;
+      stats.streak = 0;
+    }
+  }
+  if (correct) {
+    stats.score += Math.min(laneFallen, added) * 5;
+    const clear = laneFallen === (bonus ? 25 : 10);
+    strike = clear && shotsForFrame === 1;
+    spare = clear && shotsForFrame === 2 && firstCorrect;
+    if (strike) {
+      stats.strikes++;
+      stats.score += 50;
+    }
+    if (spare) {
+      stats.spares++;
+      stats.score += 25;
+    }
+    caption = strike ? 'Grammar strike!' : spare ? 'Grammar spare!' : 'Correct lane!';
+    audio.cue(strike ? 'victory' : 'correct');
+    host.event('impact', strike ? 'strike' : 'hit');
+    if (!clear && shotsForFrame === 1 && !bonus) detail += ' Roll again to try for a spare.';
+  } else {
+    caption = shotsForFrame === 1 ? 'Good try!' : 'Spare attempt complete';
+    detail = 'The answer is “' + q.word + '”. ' + detail;
+    audio.cue('wrong');
+    host.event('impact', 'hit');
+  }
+  hud();
+  say(caption, detail);
+  const playAgain = correct && shotsForFrame === 1 && !strike && !bonus;
+  phase = playAgain ? 'feedback' : 'advance';
+  deadline = elapsed + (strike || spare ? 2.75 : 3.25);
+}
+function finish() {
+  stats.seconds = Math.max(0, Math.round((performance.now() - started - pauseTime) / 1000));
+  if (selected === 4 && config.timed && stats.seconds <= 95 && stats.correct >= 3) stats.score += 50;
+  stats.stars = stats.correct >= 4 ? 3 : stats.correct >= 2 ? 2 : 1;
+  if (!records[selected] || records[selected].score < stats.score) {
+    records[selected] = { score: stats.score, stars: stats.stars };
+    save('records', records);
+  }
+  lastResults = {
+    ...stats,
+    venue: courses[selected].name,
+    newPaint:
+      maxScore() > bestTotal
+        ? balls.filter((b) => b.score > bestTotal && b.score <= maxScore()).map((b) => b.name)
+        : [],
+  };
+  if (scoreboardURL && scoreboardURL.startsWith('https://script.google.com/')) {
+    fetch(scoreboardURL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(lastResults),
+      mode: 'no-cors',
+      keepalive: true,
+    }).catch(() => {});
+  }
+  $('feedback').hidden = true;
+  phase = selected === 4 ? 'celebrate' : 'results';
+  deadline = elapsed + 1.55;
+  audio.cue('victory');
+  if (phase === 'results') open('results');
+}
+function results() {
+  body.replaceChildren();
+  const award = document.createElement('p');
+  award.textContent =
+    lastResults.venue + ' · ' + '★'.repeat(lastResults.stars) + '☆'.repeat(3 - lastResults.stars);
+  body.append(award);
+  if (lastResults.newPaint.length) {
+    const p = document.createElement('p');
+    p.textContent = 'Unlocked ' + lastResults.newPaint.join(', ') + '.';
+    body.append(p);
+  }
+  const grid = document.createElement('div');
+  grid.className = 'stats';
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '—');
+  const values = [
+    ['Score', stats.score],
+    ['Grammar accuracy', pct(stats.correct, stats.correct + stats.wrong)],
+    ['Correct answers', stats.correct],
+    ['Incorrect answers', stats.wrong],
+    ['Physical misses', stats.misses],
+    ['Pins knocked down', stats.pins],
+    ['Grammar strikes', stats.strikes],
+    ['Grammar spares', stats.spares],
+    ['Best streak', stats.bestStreak],
+    ['Time', stats.seconds + ' sec'],
+  ];
+  for (const [label, value] of values) {
+    const tile = document.createElement('div');
+    tile.className = 'stat';
+    const heading = document.createElement('b'),
+      text = document.createElement('span');
+    heading.textContent = value;
+    text.textContent = label;
+    tile.append(heading, text);
+    grid.append(tile);
+  }
+  body.append(grid);
+  const options = document.createElement('div');
+  options.className = 'dialog-actions';
+  if (selected < 4)
+    options.append(
+      button('Next venue →', 'primary', () => {
+        selected++;
+        start();
+      }),
+    );
+  options.append(button('Play again', 'quiet', start), button('Main menu', 'quiet', menu));
+  body.append(options);
+}
+function localAim(clientX) {
+  wantsPhone = false;
+  usingPhone = false;
+  const pct = clamp(clientX / innerWidth, 0, 1);
+  goalAim = clamp((pct - 0.5) * 4.1, -1, 1);
+  if (source === 'pointer') desktopSpin = clamp((clientX - lastX) / 90, -0.75, 0.75);
+  lastX = clientX;
+}
+range.onpointermove = (e) => {
+  if (
+    phase === 'ready' &&
+    !paused &&
+    source !== 'phone' &&
+    (pointer === null || pointer === e.pointerId)
+  )
+    localAim(e.clientX);
+};
+range.onpointerdown = (e) => {
+  if (e.button !== 0 || phase !== 'ready' || paused || source) return;
+  e.preventDefault();
+  range.focus({ preventScroll: true });
+  localAim(e.clientX);
+  pointer = e.pointerId;
+  range.setPointerCapture(pointer);
+  begin('pointer');
+};
+range.onpointerup = (e) => {
+  if (e.pointerId === pointer) {
+    localAim(e.clientX);
+    roll('pointer');
+  }
+};
+range.onpointercancel = range.onlostpointercapture = (e) => {
+  if (e.pointerId === pointer) cancel();
+};
+document.addEventListener('keydown', (e) => {
+  if (phase === 'menu' || phase === 'results' || dialog.open) return;
+  if (e.code === 'Escape') {
+    e.preventDefault();
+    open('pause');
+    return;
+  }
+  if (/^(BUTTON|INPUT|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const side = ['ArrowLeft', 'KeyA'].includes(e.code)
+    ? -1
+    : ['ArrowRight', 'KeyD'].includes(e.code)
+      ? 1
+      : 0;
+  if (side && source !== 'phone') {
+    e.preventDefault();
+    usingPhone = false;
+    wantsPhone = false;
+    goalAim = clamp(goalAim + side * (e.shiftKey ? 0.14 : 0.058), -1, 1);
+  }
+  if (e.code === 'KeyR') {
+    wantsPhone = false;
+    usingPhone = false;
+    goalAim = 0;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) {
+      wantsPhone = false;
+      usingPhone = false;
+      begin('keys');
+    }
+  }
+});
+document.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && source === 'keys') {
+    e.preventDefault();
+    roll('keys');
+  }
+});
+window.addEventListener('blur', () => {
+  if (source !== 'phone') cancel();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && source !== 'phone') cancel();
+});
+
+function loop(now) {
+  const delta = Math.min(0.1, (now - (lastFrame || now)) / 1000);
+  lastFrame = now;
+  if (venue && physics && phase !== 'menu') {
+    if (!paused) {
+      elapsed += delta;
+      aim += (goalAim - aim) * (1 - Math.exp(-delta * 16));
+      if (phase === 'rolling') {
+        const result = physics.tick(delta, elapsed);
+        if (physics.contact !== null && !shotContact) {
+          shotContact = true;
+          [160, 235, 294].forEach((note, i) =>
+            audio.tone(note, 0.14, config.effects * 0.13, 'triangle', i * 0.043, note * 0.59),
+          );
+        }
+        if (result) feedback(result);
+      } else if (phase === 'ready') physics.moveObstacles(elapsed);
+      if (phase === 'feedback' && elapsed >= deadline) {
+        phase = 'ready';
+        $('feedback').hidden = true;
+        labelElements.forEach((label) => label.classList.remove('correct', 'wrong'));
+      }
+      if (phase === 'advance' && elapsed >= deadline) {
+        current++;
+        nextFrame();
+      }
+      if (phase === 'celebrate' && elapsed >= deadline) {
+        phase = 'results';
+        open('results');
+      }
+    }
+    const power =
+      source === 'phone' ? Math.max(0, phonePose) : source ? clamp((now - chargedAt) / 930, 0, 1) : 0;
+    if (source === 'phone') gesture = phonePose;
+    else if (source) gesture = -power * 0.82;
+    else gesture *= Math.exp(-delta * 5);
+    $('power').value = power;
+    $('gesture-status').textContent =
+      phase === 'rolling'
+        ? 'Ball rolling'
+        : phase === 'ready'
+          ? source === 'phone'
+            ? phonePose > 0
+              ? 'Forward swing'
+              : phonePose < -0.1
+                ? 'Backswing'
+                : 'Hold and swing'
+            : source
+              ? 'Building power'
+              : 'Aim and hold to bowl'
+          : 'Pins settling';
+    venue.draw(delta, elapsed, physics, {
+      aim,
+      power,
+      phase,
+      gesture,
+      spin: desktopSpin,
+      assist: config.assist,
+      cinematic: config.cinematic,
+      paint: balls[paint].color,
+    });
+    for (let i = 0; i < labelElements.length; i++) {
+      const stagger = venue.camera.aspect < 0.84 && i % 2 ? 1.04 : 0;
+      const [x, y, z] = venue.project(physics.laneCenter(i, PIN_Z), 2.81 + stagger, -26.8);
+      const label = labelElements[i];
+      label.style.left = x + 'px';
+      label.style.top = y + 'px';
+      label.hidden = z > 1;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

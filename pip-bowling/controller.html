@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b192d" />
+    <title>Pip Bowling · Phone controller</title>
+    <link rel="stylesheet" href="css/bowling.css?v=1" />
+    <link rel="stylesheet" href="css/controller.css?v=1" />
+    <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <script type="module" src="js/controller.js?v=1"></script>
+  </head>
+  <body class="controller">
+    <main class="handset">
+      <header>
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">P</span
+          ><span>PIP<small>BOWLING RESORT</small></span>
+        </div>
+        <output id="latency">Offline</output>
+      </header>
+      <h1>Bowling controller</h1>
+      <p id="status" role="status">Scan the game’s QR code or enter its pairing code.</p>
+      <form id="manual">
+        <label for="code">Pairing code</label
+        ><input
+          id="code"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Paste the game’s pairing code"
+        /><button class="primary">Pair phone</button>
+      </form>
+      <section id="controls" hidden>
+        <div id="aim" class="aim" aria-label="Touch aim">
+          <span id="aim-dot" aria-hidden="true"></span
+          ><small id="sensor">Touch aiming · drag left or right</small>
+        </div>
+        <div class="modes">
+          <button class="quiet" id="motion">Enable motion</button
+          ><button class="quiet" id="calibrate" disabled>Calibrate</button
+          ><button class="quiet" id="touch">Use touch</button>
+        </div>
+        <p id="hint">Drag to aim, then hold and release to bowl.</p>
+        <button id="bowl" class="primary bowl" disabled>
+          Hold to bowl <small>Keep the phone in your hand</small>
+        </button>
+        <label class="power">Swing power <progress id="intensity" value="0" max="1"></progress></label>
+        <details>
+          <summary>Controller settings</summary>
+          <label
+            >Aim sensitivity
+            <input id="sensitivity" type="range" min=".55" max="2.6" value="1" step=".05"
+          /></label>
+          <label><input id="assist" type="checkbox" checked /> Assisted swing detection</label>
+          <label><input id="invert" type="checkbox" /> Invert left and right</label>
+          <label><input id="vibrate" type="checkbox" checked /> Vibrate on impact</label>
+        </details>
+        <footer><span id="session"></span><button class="text" id="leave">Disconnect</button></footer>
+      </section>
+    </main>
+  </body>
+</html>

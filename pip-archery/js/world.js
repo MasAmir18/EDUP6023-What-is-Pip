@@ -57,7 +57,7 @@ function seedRandom(seed) {
   };
 }
 
-function makePip() {
+export function makePip() {
   const group = new T.Group(),
     body = new T.Group(),
     head = new T.Group(),
