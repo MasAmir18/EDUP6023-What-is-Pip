@@ -35,10 +35,19 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 :is(#sitenav button,#pageSteps button,#toast button):focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 /* ---------- page stage ---------- */
-#stage{flex:1 1 auto;min-height:0;position:relative;background:#06201f}
-#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#06201f}
-#loading{position:absolute;inset:0;display:grid;place-items:center;color:#d6f2e4;font:600 1.1rem var(--head);pointer-events:none;transition:opacity .25s}
+#stage{flex:1 1 auto;min-height:0;position:relative;overflow:hidden;background:#06201f}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#06201f;visibility:hidden}
+#stage iframe.page-ready{visibility:visible;animation:page-appear .34s cubic-bezier(.2,.7,.25,1) backwards}
+@keyframes page-appear{
+  from{opacity:0;transform:translateX(var(--page-entry-offset,0px))}
+  to{opacity:1;transform:none}
+}
+#loading{position:absolute;inset:0;z-index:1;display:grid;place-items:center;color:#d6f2e4;font:600 1.1rem var(--head);pointer-events:none;transition:opacity .25s}
 #loading.done{opacity:0}
+@media (prefers-reduced-motion:reduce){
+  #stage iframe{visibility:visible}
+  #stage iframe.page-ready{animation:none}
+}
 
 /* ---------- page navigation ---------- */
 #pageSteps{
@@ -404,6 +413,7 @@ var Music = (function(){
     '#operation-nightfall':['#menu', ':not([hidden],[inert])']
   };
   var gameMenuObserver = null;
+  var pageRevealTimer;
   var cur = 0, frame = null, pendingByStudent = new Map();
   var studentDialog = document.getElementById('studentDialog');
   var studentBtn = document.getElementById('studentBtn');
@@ -515,20 +525,29 @@ var Music = (function(){
   function render(n){
     if (!student) return;
     if (n === cur && frame) return;
+    clearTimeout(pageRevealTimer);
     if (gameMenuObserver) { gameMenuObserver.disconnect(); gameMenuObserver = null; }
     if (frame){ frame.srcdoc = ''; frame.remove(); frame = null; }   // stops the old page's audio and timers
     if (cur && PAGE_META[cur - 1].hash === '#page3') Music.hold(false);
+    var entryOffset = cur ? (n > cur ? '12px' : '-12px') : '0px';
     cur = n;
     Music.duck(false);
     Music.page(n);
     loading.classList.remove('done');
     var f = document.createElement('iframe');
     f.title = PAGE_META[n - 1].title;
+    f.style.setProperty('--page-entry-offset', entryOffset);
     f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write; pointer-lock');
     f.setAttribute('allowfullscreen', '');
     var page = PAGE_META[n - 1];
+    function reveal(){
+      if (f !== frame) return;
+      clearTimeout(pageRevealTimer);
+      f.classList.add('page-ready');
+    }
     f.addEventListener('load', function(){
       if (f !== frame) return;
+      reveal();
       loading.classList.add('done');
       if (gameMenuObserver) { gameMenuObserver.disconnect(); gameMenuObserver = null; }
       preparePageSteps(f, page);
@@ -537,6 +556,8 @@ var Music = (function(){
     else f.srcdoc = PAGE_SRC[page.sourceIndex].replace('<script>window.__pipNav',
       '<script>window.__pipStudent = parent.getPipStudent();window.__pipNav');
     frame = f; stage.appendChild(f);
+    // Slow media should not keep an otherwise usable page hidden.
+    pageRevealTimer = setTimeout(reveal, 700);
     document.title = PAGE_META[n - 1].title + ' · Language Explorer Quest';
     updateNav();
   }
