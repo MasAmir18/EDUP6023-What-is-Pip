@@ -19,11 +19,11 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 
 /* ---------- unified navigation bar ---------- */
 #sitenav{flex:0 0 auto;height:var(--bar-h);display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--deep);border-bottom:3px solid var(--gold);position:relative;z-index:30}
-#sitenav .step{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:99px;border:2px solid var(--wood-d);background:linear-gradient(180deg,#ffe08a,var(--gold));color:var(--wood-d);font:700 .95rem var(--head);cursor:pointer;box-shadow:0 3px 0 var(--wood-d);transition:transform .12s,box-shadow .12s,opacity .15s}
-#sitenav .step:hover:not(:disabled){transform:translateY(-1px)}
-#sitenav .step:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 var(--wood-d)}
-#sitenav .step:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
-#sitenav .step[hidden]{display:none}
+:is(#sitenav,#pageSteps) .step{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:99px;border:2px solid var(--wood-d);background:linear-gradient(180deg,#ffe08a,var(--gold));color:var(--wood-d);font:700 .95rem var(--head);cursor:pointer;box-shadow:0 3px 0 var(--wood-d);transition:transform .12s,box-shadow .12s,opacity .15s}
+:is(#sitenav,#pageSteps) .step:hover:not(:disabled){transform:translateY(-1px)}
+:is(#sitenav,#pageSteps) .step:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 var(--wood-d)}
+:is(#sitenav,#pageSteps) .step:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+:is(#sitenav,#pageSteps) .step[hidden]{display:none}
 #tabs{flex:1 1 auto;min-width:0;display:flex;position:relative;justify-content:safe center;overflow-x:auto;scrollbar-width:none;gap:5px;padding:4px 2px}
 #pageSel{display:none;flex:1 1 auto;min-width:0;height:38px;border-radius:99px;border:2px solid var(--gold);background:var(--parch);color:var(--wood-d);font:700 .95rem var(--head);padding:0 10px}
 #tabs::-webkit-scrollbar{display:none}
@@ -32,13 +32,20 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 #tabs button b{font-weight:700;opacity:.7;font-size:.78rem}
 #tabs button[aria-current="page"]{background:var(--gold);color:var(--wood-d);border-color:var(--wood-d)}
 #tabs button[aria-current="page"] b{opacity:.8}
-:is(#sitenav button,#toast button):focus-visible{outline:3px solid #fff;outline-offset:2px}
+:is(#sitenav button,#pageSteps button,#toast button):focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 /* ---------- page stage ---------- */
 #stage{flex:1 1 auto;min-height:0;position:relative;background:#06201f}
 #stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#06201f}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:#d6f2e4;font:600 1.1rem var(--head);pointer-events:none;transition:opacity .25s}
 #loading.done{opacity:0}
+
+/* ---------- next and previous page controls ---------- */
+#pageSteps{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px clamp(8px,3vw,32px) calc(9px + env(safe-area-inset-bottom,0px));background:var(--deep);border-top:2px solid var(--gold)}
+#pageSteps[hidden]{display:none}
+#pageSteps .step{height:44px;touch-action:manipulation}
+#pageNextBtn{margin-inline-start:auto}
+#pageSteps:not([hidden]) ~ :is(#toast,#musicPrompt){bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 
 /* ---------- student check-in ---------- */
 #studentDialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:clamp(20px,5vw,32px);background:var(--parch);color:var(--ink);border:4px solid var(--gold);border-radius:24px;box-shadow:0 8px 0 var(--wood-d),0 24px 60px rgba(0,0,0,.48)}
@@ -118,7 +125,6 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
     </div>
   </form>
 </dialog>
-<button type="button" id="musicPrompt" hidden>🎵 Tap here to start the music</button>
 <div id="vmodal" hidden role="dialog" aria-modal="true" aria-label="Video player">
   <div id="vbox">
     <div id="vbar"><b id="vtitle"></b>
@@ -132,6 +138,11 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 <main id="stage" aria-live="polite">
   <div id="loading">Loading page…</div>
 </main>
+<nav id="pageSteps" aria-label="Page navigation" hidden>
+  <button class="step" id="pagePrevBtn" type="button"><span aria-hidden="true">◀</span> Previous page</button>
+  <button class="step" id="pageNextBtn" type="button">Next page <span aria-hidden="true">▶</span></button>
+</nav>
+<button type="button" id="musicPrompt" hidden>🎵 Tap here to start the music</button>
 
 <div id="toast" role="status" aria-live="polite">
   <span id="toastMsg"></span>
@@ -365,6 +376,10 @@ var Music = (function(){
   };
   var tabsEl = document.getElementById('tabs'), stage = document.getElementById('stage'), loading = document.getElementById('loading');
   var prevBtn = document.getElementById('prevBtn'), nextBtn = document.getElementById('nextBtn');
+  var pageSteps = document.getElementById('pageSteps');
+  var pagePrevBtn = document.getElementById('pagePrevBtn'), pageNextBtn = document.getElementById('pageNextBtn');
+  var pagesWithSteps = new Set(['#page4', '#page6', '#page7', '#page8', '#page9',
+    '#operation-nightfall', '#page10', '#page11', '#dskp', '#references']);
   var cur = 0, frame = null, pendingByStudent = new Map();
   var studentDialog = document.getElementById('studentDialog');
   var studentBtn = document.getElementById('studentBtn');
@@ -489,8 +504,17 @@ var Music = (function(){
       else a.removeAttribute('aria-current');
     });
     sel.value = String(cur);
+    var active = document.activeElement;
     prevBtn.disabled = cur <= 1;      // first page has no previous
     nextBtn.disabled = cur >= N;      // last page has no next
+    nextBtn.hidden = nextBtn.disabled;
+    pageSteps.hidden = !pagesWithSteps.has(PAGE_META[cur - 1].hash);
+    pageNextBtn.hidden = nextBtn.disabled;
+    if (active === nextBtn && nextBtn.hidden) prevBtn.focus();
+    else if (pageSteps.contains(active)) {
+      if (pageSteps.hidden) nextBtn.focus();
+      else if (active === pageNextBtn && pageNextBtn.hidden) pagePrevBtn.focus();
+    }
   }
   function go(n){
     if (n < 1 || n > N) return;
@@ -508,8 +532,12 @@ var Music = (function(){
     }
     render(n);                                                                             // always starts on page 1 (Intro) by default
   }
-  prevBtn.addEventListener('click', function(){ Music.gesture(); go(cur - 1); });
-  nextBtn.addEventListener('click', function(){ Music.gesture(); go(cur + 1); });
+  [prevBtn, pagePrevBtn].forEach(function(button){
+    button.addEventListener('click', function(){ Music.gesture(); go(cur - 1); });
+  });
+  [nextBtn, pageNextBtn].forEach(function(button){
+    button.addEventListener('click', function(){ Music.gesture(); go(cur + 1); });
+  });
   addEventListener('hashchange', route);
 
   /* ---------- score bridge: games / quiz  ->  Score Board ---------- */
