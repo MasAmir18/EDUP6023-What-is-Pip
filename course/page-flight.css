@@ -1,0 +1,96 @@
+/* The curtain travels behind Pip and hides the frame swap. */
+#pageFlight{
+  position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;
+  --flight-heading:1;
+  --flight-cover-time:330ms;
+  --flight-leave-time:420ms;
+}
+#pageFlight[data-direction="back"]{--flight-heading:-1}
+.flight-sheet{position:absolute;inset:-15% -22%}
+.flight-curtain{
+  position:absolute;inset:0;isolation:isolate;
+  transform:skewX(calc(-16deg * var(--flight-heading)));
+  background:
+    radial-gradient(ellipse at 51% 41%,rgba(103,199,158,.25),transparent 35%),
+    radial-gradient(ellipse at 18% 20%,rgba(23,104,119,.55),transparent 55%),
+    linear-gradient(155deg,#092d3e 5%,#0c493c 49%,#071f1c 90%);
+  border-inline:3px solid #e9b957;
+  box-shadow:0 0 26px 2px rgba(240,185,74,.65),inset 0 0 26px rgba(241,190,86,.24);
+}
+.flight-curtain::before{
+  content:"";position:absolute;inset:0;
+  background:
+    repeating-linear-gradient(160deg,transparent 0 10%,#a5e9bd13 10.1% 10.3%,transparent 10.5% 16%),
+    linear-gradient(153deg,transparent 25%,#70c69625 44%,transparent 67%);
+}
+.flight-curtain::after{
+  content:"";position:absolute;inset:0;width:100%;height:100%;
+  background:linear-gradient(0deg,#052420c9 0%,transparent 42%);
+}
+.flight-specks{position:absolute;inset:0;z-index:1;overflow:hidden}
+.flight-specks i{
+  position:absolute;left:var(--x);top:var(--y);width:var(--size,5px);height:var(--size,5px);
+  border-radius:50%;background:#ffe5a0;
+  box-shadow:0 0 10px 3px #e9c7658c;
+  opacity:.62;
+}
+.flight-owl{
+  position:absolute;left:50%;top:44%;width:clamp(180px,32vw,342px);
+  transform:translate(-50%,-50%);
+  filter:drop-shadow(0 10px 18px #061d1d9c);
+}
+.flight-owl svg{display:block;overflow:visible;width:100%;transform:scaleX(var(--flight-heading))}
+.flight-wing{transform-box:fill-box}
+.flight-wing-left{transform-origin:right center;animation:pip-wing-left .23s ease-in-out infinite alternate}
+.flight-wing-right{transform-origin:left center;animation:pip-wing-right .23s ease-in-out infinite alternate}
+.flight-plume{
+  position:absolute;left:50%;top:48%;width:min(45vw,580px);height:3px;
+  background:linear-gradient(90deg,transparent,#ffcf65b0 65%,#ffe4a96e);
+  box-shadow:0 0 14px 2px #ffcd65b0;
+  border-radius:999px;
+  transform:translate(calc(-50% - 18vw * var(--flight-heading)),-50%) scaleX(var(--flight-heading)) rotate(-7deg);
+  opacity:.6;
+}
+.flight-destination{
+  position:absolute;left:50%;top:calc(44% + clamp(74px,14vw,146px));margin:0;
+  transform:translateX(-50%);
+  max-width:calc(100% - 32px);padding:8px 16px;
+  font:600 clamp(.9rem,2.6vw,1.14rem) var(--head);
+  color:#fff0c8;background:#072c2bd9;
+  border:1px solid #f1c87380;border-radius:999px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  opacity:0;
+}
+#pageFlight[data-phase="cover"] .flight-sheet{animation:flight-cover var(--flight-cover-time) cubic-bezier(.54,.06,.38,1) both}
+#pageFlight[data-phase="cover"] .flight-owl{animation:pip-approach var(--flight-cover-time) cubic-bezier(.23,.67,.37,1) both}
+#pageFlight[data-phase="covered"] .flight-destination{animation:destination-in .18s ease both}
+#pageFlight[data-phase="leave"] .flight-sheet{animation:flight-leave var(--flight-leave-time) cubic-bezier(.55,.03,.3,1) both}
+#pageFlight[data-phase="leave"] .flight-owl{animation:pip-depart var(--flight-leave-time) cubic-bezier(.41,.03,.44,1) both}
+#pageFlight[data-phase="leave"] .flight-destination{animation:destination-in .15s ease-out reverse both}
+#pageFlight[data-phase="cover"] .flight-plume,#pageFlight[data-phase="leave"] .flight-plume{
+  animation:flight-trail .3s ease both;
+}
+#stage:has(#pageFlight:not([hidden])) ~ #musicPrompt{visibility:hidden}
+@keyframes flight-cover{
+  from{transform:translateX(calc(-110% * var(--flight-heading)))}
+  to{transform:translateX(0)}
+}
+@keyframes flight-leave{
+  from{transform:translateX(0)}
+  to{transform:translateX(calc(110% * var(--flight-heading)))}
+}
+@keyframes pip-approach{
+  from{transform:translate(calc(-50% - 68vw * var(--flight-heading)),35%) rotate(calc(-21deg * var(--flight-heading))) scale(.46)}
+  65%{transform:translate(calc(-50% - 8vw * var(--flight-heading)),-64%) rotate(calc(9deg * var(--flight-heading))) scale(1.05)}
+  to{transform:translate(-50%,-50%)}
+}
+@keyframes pip-depart{
+  from{transform:translate(-50%,-50%)}
+  42%{transform:translate(calc(-50% + 12vw * var(--flight-heading)),-68%) rotate(calc(15deg * var(--flight-heading))) scale(1.04)}
+  to{transform:translate(calc(-50% + 72vw * var(--flight-heading)),-130%) rotate(calc(24deg * var(--flight-heading))) scale(.58)}
+}
+@keyframes pip-wing-left{from{transform:rotate(11deg) scaleY(.86)}to{transform:rotate(-18deg) scaleY(1)}}
+@keyframes pip-wing-right{from{transform:rotate(-11deg) scaleY(.86)}to{transform:rotate(18deg) scaleY(1)}}
+@keyframes destination-in{from{opacity:0;transform:translate(-50%,5px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes flight-trail{from,to{opacity:0}45%{opacity:.8}}
+@media (prefers-reduced-motion:reduce){#pageFlight{display:none}}

@@ -1,5 +1,6 @@
 [hidden]{display:none!important}
-.case-cover{min-height:100svh;display:grid;align-items:center;justify-items:end;position:relative;isolation:isolate;padding:clamp(24px,6vh,68px) clamp(24px,9vw,148px);color:#f5e6cc;background:#13272a url("ravenswood-menu.webp") center 52%/cover no-repeat}
+.case-cover{min-height:100svh;display:grid;align-items:center;justify-items:end;position:relative;isolation:isolate;overflow:hidden;padding:clamp(24px,6vh,68px) clamp(24px,9vw,148px);color:#f5e6cc;background:#13272a}
+.case-cover:after{content:"";position:absolute;inset:0;z-index:-2;background:url("ravenswood-menu.webp") center 52%/cover no-repeat;scale:var(--forest-scenery-scale,1);transform-origin:50% 56%}
 .case-cover:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0e171b08 20%,#0d1d2261 53%,#111c20dd 93%),linear-gradient(0deg,#0b151a80,transparent 40%)}
 .cover-content{width:min(100%,395px);padding:12px 0;position:relative}
 .cover-series{color:#eed197;font-size:clamp(10px,1.2vw,13px);text-transform:uppercase;letter-spacing:.28em;font-weight:700}
