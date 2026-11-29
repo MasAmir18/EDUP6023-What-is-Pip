@@ -30,6 +30,7 @@
   box-shadow:0 0 12px var(--flight-accent);
   opacity:.62;
 }
+.flight-art{position:absolute;overflow:hidden}
 .flight-owl{
   position:absolute;left:50%;top:44%;width:clamp(180px,32vw,342px);
   transform:translate(-50%,-50%);
@@ -92,15 +93,7 @@
 @keyframes flight-trail{from,to{opacity:0}45%{opacity:.8}}
 @media (prefers-reduced-motion:reduce){#pageFlight{display:none}}
 
-/* Forest portal, rising banner, and a compass diamond. */
-#pageFlight[data-theme="intro"]{
-  --flight-mask-in:circle(0% at 50% 43%);
-  --flight-mask-full:circle(108% at 50% 43%);
-  --flight-mask-out:circle(0% at 50% 43%);
-  --flight-top:#396e35;--flight-bottom:#102c24;--flight-accent:#e9d67b;
-  --flight-pattern:repeating-radial-gradient(ellipse at 50% 43%,transparent 0 12%,#e5cb7a22 12.2% 12.6%,transparent 13% 22%);
-  --pip-in-x:-32vw;--pip-in-y:40vh;--pip-out-x:34vw;--pip-out-y:-65vh;
-}
+/* Rising banner and compass diamond. */
 #pageFlight[data-theme="team"]{
   --flight-mask-in:inset(100% 0 0);
   --flight-mask-out:inset(0 0 100%);
@@ -212,3 +205,59 @@
   --flight-pattern:repeating-linear-gradient(0deg,transparent 0 31.5%,#daebc74a 32% 33%,transparent 33.3%);
   --pip-in-x:68vw;--pip-in-y:40%;--pip-out-x:-74vw;--pip-out-y:-32%;--pip-bank:8deg;
 }
+
+/* The same climbing formation plays on both sides of the Intro page. */
+.intro-flyover{display:none}
+#pageFlight[data-intro-flight]{
+  --flight-cover-time:700ms;
+  --flight-leave-time:660ms;
+  --flight-mask-in:inset(100% 0 0 round 45% 45% 0 0);
+  --flight-mask-full:inset(0 round 0);
+  --flight-mask-out:inset(0 0 100% round 0 0 45% 45%);
+  --flight-sheet-in:none;
+  --flight-sheet-out:none;
+  --flight-top:#175487;
+  --flight-bottom:#163456;
+  --flight-accent:#d1eaff;
+}
+#pageFlight[data-intro-flight] .flight-sheet{scale:none}
+#pageFlight[data-intro-flight] .flight-curtain{
+  background:
+    radial-gradient(ellipse at 72% 15%,#eff8ff8a,transparent 36%),
+    radial-gradient(ellipse at 3% 78%,#85b5d3a8,transparent 25%),
+    radial-gradient(ellipse at 95% 83%,#a5ccd891,transparent 28%),
+    linear-gradient(160deg,#2576ae 0%,#367eac 43%,#214864 100%);
+}
+#pageFlight[data-intro-flight] :is(.flight-specks,.flight-plume,.flight-owl){display:none}
+#pageFlight[data-intro-flight] .intro-flyover{position:absolute;inset:0;display:block}
+.intro-smoke{position:absolute;inset:0;width:100%;height:100%}
+.intro-formation{
+  position:absolute;top:35%;left:50%;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;
+  width:min(94%,780px);translate:-50% -50%;
+}
+.intro-bird{position:relative;filter:drop-shadow(0 8px 9px #112a4290)}
+.intro-bird svg{display:block;width:100%}
+.intro-bird-left,.intro-bird-right{
+  --bird-cap:0;
+  translate:0 22%;
+  scale:.87;
+}
+.intro-bird-left{
+  --bird-wing:#6c9198;--bird-body:#729fa4;--bird-tail:#456a71;
+  --bird-face:#e2f2e9;--bird-belly:#b8d9d8;--bird-glasses:1;
+}
+.intro-bird-right{
+  --bird-wing:#b77c57;--bird-body:#cc9363;--bird-tail:#83533d;
+  --bird-face:#fff2ce;--bird-belly:#f4cf97;--bird-scarf:1;
+}
+.intro-bird-left svg{rotate:-6deg}
+.intro-bird-right svg{rotate:6deg}
+.intro-exhaust{position:absolute;left:50%;top:94%}
+#pageFlight[data-intro-flight] .flight-destination{top:77%;z-index:2}
+#pageFlight[data-phase="cover"] .intro-formation{animation:intro-rise var(--flight-cover-time) cubic-bezier(.34,.12,.46,1) both}
+#pageFlight[data-phase="leave"] .intro-formation{animation:intro-exit var(--flight-leave-time) cubic-bezier(.40,.07,.69,.80) both}
+#pageFlight[data-phase="leave"] .intro-smoke{animation:intro-clear var(--flight-leave-time) linear both}
+@keyframes intro-rise{from{top:calc(100% + 130px)}to{top:35%}}
+@keyframes intro-exit{from{top:35%}to{top:calc(-12% - 124px)}}
+@keyframes intro-clear{0%,70%{opacity:1}100%{opacity:0}}

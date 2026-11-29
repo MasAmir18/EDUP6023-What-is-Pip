@@ -126,7 +126,7 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="course/page-flight.css">
+<link rel="stylesheet" href="course/page-flight.css?v=intro-flyover">
 </head>
 <body>
 
@@ -174,50 +174,78 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
       </div>
     </div>
     <span class="flight-plume"></span>
-    <div class="flight-owl">
-      <svg viewBox="0 0 320 238" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="flightWingTone" x2="0" y2="1">
-            <stop stop-color="#b77d4b"/><stop offset="1" stop-color="#573626"/>
-          </linearGradient>
-          <linearGradient id="flightBodyTone" x2="0" y2="1">
-            <stop stop-color="#a36e45"/><stop offset="1" stop-color="#68432f"/>
-          </linearGradient>
-          <linearGradient id="flightBellyTone" x2="0" y2="1">
-            <stop stop-color="#ffeccc"/><stop offset="1" stop-color="#dfb683"/>
-          </linearGradient>
-          <linearGradient id="flightCapTone" x2="1" y2="1">
-            <stop stop-color="#3e4482"/><stop offset="1" stop-color="#171e44"/>
-          </linearGradient>
-        </defs>
-        <path d="M126 181q34-12 68 0l-18 48-16-15-16 15z" fill="#5a3627" stroke="#42271e" stroke-width="4"/>
+    <svg class="flight-art" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="flightWingTone" x2="0" y2="1">
+          <stop stop-color="#b77d4b"/><stop offset="1" stop-color="#573626"/>
+        </linearGradient>
+        <linearGradient id="flightBodyTone" x2="0" y2="1">
+          <stop stop-color="#a36e45"/><stop offset="1" stop-color="#68432f"/>
+        </linearGradient>
+        <linearGradient id="flightBellyTone" x2="0" y2="1">
+          <stop stop-color="#ffeccc"/><stop offset="1" stop-color="#dfb683"/>
+        </linearGradient>
+        <linearGradient id="flightCapTone" x2="1" y2="1">
+          <stop stop-color="#3e4482"/><stop offset="1" stop-color="#171e44"/>
+        </linearGradient>
+      </defs>
+      <symbol id="flightBird" viewBox="0 0 320 238">
+        <path d="M126 181q34-12 68 0l-18 48-16-15-16 15z" fill="var(--bird-tail,#5a3627)" stroke="#42271e" stroke-width="4"/>
         <g class="flight-wing flight-wing-left">
-          <path d="M120 131Q80 94 15 72q17 40 43 51c-19-2-30-7-36-11q11 34 41 48l-21-6q12 30 44 41 22 8 43-15Z" fill="url(#flightWingTone)" stroke="#503124" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M120 131Q80 94 15 72q17 40 43 51c-19-2-30-7-36-11q11 34 41 48l-21-6q12 30 44 41 22 8 43-15Z" fill="var(--bird-wing,url(#flightWingTone))" stroke="#503124" stroke-width="4" stroke-linejoin="round"/>
           <path d="M28 87Q68 111 104 145M46 133q23 15 47 18M57 167q23 11 40 9" fill="none" stroke="#e0a162" stroke-opacity=".67" stroke-width="3" stroke-linecap="round"/>
         </g>
         <g class="flight-wing flight-wing-right">
-          <path d="M200 131q40-37 105-59-17 40-43 51c19-2 30-7 36-11q-11 34-41 48l21-6q-12 30-44 41-22 8-43-15Z" fill="url(#flightWingTone)" stroke="#503124" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M200 131q40-37 105-59-17 40-43 51c19-2 30-7 36-11q-11 34-41 48l21-6q-12 30-44 41-22 8-43-15Z" fill="var(--bird-wing,url(#flightWingTone))" stroke="#503124" stroke-width="4" stroke-linejoin="round"/>
           <path d="M292 87q-40 24-76 58m58-12q-23 15-47 18m36 16q-23 11-40 9" fill="none" stroke="#e0a162" stroke-opacity=".67" stroke-width="3" stroke-linecap="round"/>
         </g>
-        <ellipse cx="160" cy="155" rx="58" ry="65" fill="url(#flightBodyTone)" stroke="#563728" stroke-width="4"/>
-        <ellipse cx="160" cy="169" rx="43" ry="42" fill="url(#flightBellyTone)"/>
+        <ellipse cx="160" cy="155" rx="58" ry="65" fill="var(--bird-body,url(#flightBodyTone))" stroke="#563728" stroke-width="4"/>
+        <ellipse cx="160" cy="169" rx="43" ry="42" fill="var(--bird-belly,url(#flightBellyTone))"/>
         <path d="M133 155q6 7 12 0m9 0q6 7 12 0m9 0q6 7 12 0m-37 19q6 7 12 0m9 0q6 7 12 0m-34 17q6 7 12 0m9 0q6 7 12 0" fill="none" stroke="#b98756" stroke-opacity=".6" stroke-width="2.5" stroke-linecap="round"/>
         <path d="M129 201q-15-6-19 5l6 12 6-8 4 11 8-12m56-8q15-6 19 5l-6 12-6-8-4 11-8-12" fill="#f3a830" stroke="#c57922" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M92 94q-2-22 15-35l3-16 25 13q25-8 50 0l25-13 3 16q17 13 15 35c0 37-33 56-68 56S92 131 92 94Z" fill="url(#flightBodyTone)" stroke="#573626" stroke-width="4"/>
-        <path d="M103 100c0-27 24-38 48-25l9 7 9-7c24-13 48-2 48 25 0 23-23 38-47 34l-10-6-10 6c-24 4-47-11-47-34Z" fill="#fff0d3"/>
+        <path d="M92 94q-2-22 15-35l3-16 25 13q25-8 50 0l25-13 3 16q17 13 15 35c0 37-33 56-68 56S92 131 92 94Z" fill="var(--bird-body,url(#flightBodyTone))" stroke="#573626" stroke-width="4"/>
+        <path d="M103 100c0-27 24-38 48-25l9 7 9-7c24-13 48-2 48 25 0 23-23 38-47 34l-10-6-10 6c-24 4-47-11-47-34Z" fill="var(--bird-face,#fff0d3)"/>
         <circle cx="134" cy="100" r="20" fill="#fff9ec"/><circle cx="186" cy="100" r="20" fill="#fff9ec"/>
         <circle cx="137" cy="100" r="11.5" fill="#242548"/><circle cx="183" cy="100" r="11.5" fill="#242548"/>
         <circle cx="141" cy="95" r="4" fill="#fff"/><circle cx="187" cy="95" r="4" fill="#fff"/>
         <path d="M150 117q10-7 20 0l-9 17q-1 2-3 0z" fill="#ffad32" stroke="#c97922" stroke-width="2"/>
-        <path d="M125 48v16q34 19 68 0V48Z" fill="#202653" stroke="#131d40" stroke-width="3"/>
-        <path d="m160 18 59 24-59 23-59-23Z" fill="url(#flightCapTone)" stroke="#131d40" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M161 40q22 2 42 10v23" fill="none" stroke="#f4c95d" stroke-width="3.5" stroke-linecap="round"/>
-        <path d="M203 70q6 5 6 13h-12q0-8 6-13Z" fill="#f4c95d"/>
-      </svg>
+        <g opacity="var(--bird-cap,1)">
+          <path d="M125 48v16q34 19 68 0V48Z" fill="#202653" stroke="#131d40" stroke-width="3"/>
+          <path d="m160 18 59 24-59 23-59-23Z" fill="url(#flightCapTone)" stroke="#131d40" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M161 40q22 2 42 10v23" fill="none" stroke="#f4c95d" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M203 70q6 5 6 13h-12q0-8 6-13Z" fill="#f4c95d"/>
+        </g>
+        <g opacity="var(--bird-glasses,0)" fill="none" stroke="#225362" stroke-width="4">
+          <ellipse cx="134" cy="100" rx="24" ry="23"/><ellipse cx="186" cy="100" rx="24" ry="23"/>
+          <path d="M158 99q2-6 4 0M98 94l12 3m100 0 12-3"/>
+        </g>
+        <g opacity="var(--bird-scarf,0)" stroke="#85393b" stroke-width="3" stroke-linejoin="round">
+          <path d="M172 145q24 21 49 18l-11 15q-24-5-42-24Z" fill="#c55b4e"/>
+          <path d="M109 139q52 15 103-1l-9 18q-40 15-84 0Z" fill="#e87459"/>
+        </g>
+      </symbol>
+    </svg>
+    <div class="flight-owl">
+      <svg viewBox="0 0 320 238"><use href="#flightBird"/></svg>
+    </div>
+    <div class="intro-flyover">
+      <canvas class="intro-smoke"></canvas>
+      <div class="intro-formation">
+        <div class="intro-bird intro-bird-left">
+          <svg viewBox="0 0 320 238"><use href="#flightBird"/></svg><span class="intro-exhaust"></span>
+        </div>
+        <div class="intro-bird">
+          <svg viewBox="0 0 320 238"><use href="#flightBird"/></svg><span class="intro-exhaust"></span>
+        </div>
+        <div class="intro-bird intro-bird-right">
+          <svg viewBox="0 0 320 238"><use href="#flightBird"/></svg><span class="intro-exhaust"></span>
+        </div>
+      </div>
     </div>
     <p class="flight-destination" id="flightDestination"></p>
   </div>
 </main>
+<script defer src="course/intro-flight.js"></script>
 <nav id="pageSteps" aria-label="Page navigation" hidden>
   <button class="btn-gold" id="pagePrevBtn" type="button" aria-label="Previous page"><span aria-hidden="true">⬅</span> Previous</button>
   <button class="btn-gold" id="pageNextBtn" type="button" aria-label="Next page">Next <span aria-hidden="true">➡</span></button>
@@ -474,10 +502,8 @@ var Music = (function(){
   var flightSheet = flight.querySelector('.flight-sheet');
   var flightDestination = document.getElementById('flightDestination');
   var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  var coverTime = 330, leaveTime = 420, flightTarget = 0, flightTimer;
+  var flightTarget = 0, flightTimer;
   var flightAnimation;
-  flight.style.setProperty('--flight-cover-time', coverTime + 'ms');
-  flight.style.setProperty('--flight-leave-time', leaveTime + 'ms');
   var cur = 0, frame = null, pendingByStudent = new Map();
   var studentDialog = document.getElementById('studentDialog');
   var studentBtn = document.getElementById('studentBtn');
@@ -591,11 +617,13 @@ var Music = (function(){
     flightAnimation = null;
     flight.hidden = true;
     delete flight.dataset.phase;
+    delete flight.dataset.introFlight;
     flightTarget = 0;
     if (frame) frame.inert = false;
   }
-  function animateFlight(phase, next, duration){
+  function animateFlight(phase, next){
     flight.dataset.phase = phase;
+    var duration = parseFloat(getComputedStyle(flight).getPropertyValue('--flight-' + phase + '-time')) || 750;
     var animation = flightSheet.getAnimations?.().find(function(item){
       return item.animationName === 'flight-' + phase;
     });
@@ -614,7 +642,7 @@ var Music = (function(){
   }
   function leaveFlight(){
     if (flight.dataset.phase !== 'covered') return;
-    animateFlight('leave', finishFlight, leaveTime);
+    animateFlight('leave', finishFlight);
   }
   function coverPage(){
     if (flight.dataset.phase !== 'cover') return;
@@ -632,7 +660,9 @@ var Music = (function(){
       return;
     }
     var phase = flight.dataset.phase;
-    if (phase === 'cover' || phase === 'covered') {
+    var introFlight = n === 1 || cur === 1;
+    var startsFlyover = introFlight && !flight.hasAttribute('data-intro-flight');
+    if ((phase === 'cover' || phase === 'covered') && !startsFlyover) {
       setFlightDestination(n);
       if (phase === 'covered') showPage(n);
       return;
@@ -641,9 +671,10 @@ var Music = (function(){
     finishFlight();
     setFlightDestination(n);
     flight.dataset.direction = n > cur ? 'forward' : 'back';
+    if (introFlight) flight.dataset.introFlight = '';
     flight.hidden = false;
     frame.inert = true;
-    animateFlight('cover', coverPage, coverTime);
+    animateFlight('cover', coverPage);
   }
   reduceMotion.addEventListener('change', function(){
     if (!reduceMotion.matches || flight.hidden) return;
