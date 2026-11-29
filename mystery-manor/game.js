@@ -6,14 +6,27 @@ import {createManorCinema} from "./cutscene.js";
 
 const el = id => document.getElementById(id);
 const clues = new Map(evidence.clues.map(clue=>[clue.id,clue]));
-const saveKey="ravenswood-case-v2";
+const student=window.__pipStudent;
+const deviceSaveKey="ravenswood-case-v2";
+const saveKey=student?`${deviceSaveKey}:${student.key}`:deviceSaveKey;
 const legacyKey="ravenswood-board-v1";
 function read(key){
   try {return JSON.parse(localStorage.getItem(key));} catch {return null;}
 }
-const saved=read(saveKey);
+let saved=read(saveKey);
+if(student&&!saved){
+  const deviceSave=read(deviceSaveKey);
+  const belongsToStudent=item=>String(item?.name??"").toLowerCase()===student.name.toLowerCase()
+    && String(item?.className??"").toLowerCase()===student.className.toLowerCase();
+  if(deviceSave){
+    saved={
+      active:belongsToStudent(deviceSave.active)?deviceSave.active:null,
+      records:Array.isArray(deviceSave.records)?deviceSave.records.filter(belongsToStudent):[],
+    };
+  }
+}
 let activeCase=saved?.active?.name?saved.active:null;
-let legacy=read(legacyKey);
+let legacy=student?null:read(legacyKey);
 if(!legacy?.found?.length && !legacy?.attempted?.length) legacy=null;
 const records=Array.isArray(saved?.records)?saved.records.filter(
   item=>typeof item?.name==="string" && Number.isFinite(item.score)):[];
@@ -46,6 +59,7 @@ function writeSave(){
   try {localStorage.setItem(saveKey,JSON.stringify({active:activeCase,records}));} catch {}
 }
 function forgetLegacy(){
+  if(student) return;
   legacy=null;
   try {localStorage.removeItem(legacyKey);} catch {}
 }
@@ -103,7 +117,8 @@ function setScene(index){
   el("scene-number").textContent=index===3?"Case closed":`Opening scene ${index+1} / 3`;
   el("scene-title").textContent=scenes[index][0];
   el("scene-text").textContent=scenes[index][1];
-  el("shot-stage").style.backgroundImage=`url("manor-scene-${index}.webp")`;
+  const background=new URL(`./manor-scene-${index}.webp`,import.meta.url);
+  el("shot-stage").style.backgroundImage=`url("${background.href}")`;
   el("skip-scene").hidden=index===3;
   el("next-scene").textContent=index<2?"Next scene →":index===2?"Continue →":"See case score →";
   el("scene-title").focus();
@@ -399,8 +414,25 @@ function recordCase(){
     if(window.parent!==window) window.__pipSend?.("manor",pointsTotal(),clues.size*30,name);
   }
 }
+function beginCase(savedCase,name,className,resuming){
+  const id=savedCase?.id||crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`;
+  loadCase({...savedCase,id,name,className});
+  if(complete) recordCase();
+  persist();forgetLegacy();
+  if(modal.open) modal.close();
+  if(resuming) enterPlay();
+  else startStory(false,enterPlay);
+}
 function requestRegistration(resuming=false){
   const savedCase=resuming?(activeCase||legacy):null;
+  if(student){
+    const begin=()=>beginCase(savedCase,student.name,student.className,resuming);
+    if(resuming||!activeCase){begin();return;}
+    showDialog("Saved case","Start a new investigation?");
+    dialog.append(make("p","modal-copy","Starting a new case replaces your current progress. Completed scores stay in the case file."));
+    nextButton("Start investigation",begin);
+    return;
+  }
   showDialog("Case registration","Enter your name and class");
   const message=resuming?"Enter your details to continue your saved investigation."
     :activeCase||legacy?"Starting a new case replaces your current progress. Completed scores stay in the case file."
@@ -436,13 +468,7 @@ function requestRegistration(resuming=false){
       classInput.reportValidity();
       return;
     }
-    const id=savedCase?.id||crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`;
-    loadCase({...savedCase,id,name,className});
-    if(complete) recordCase();
-    persist();forgetLegacy();
-    modal.close();
-    if(resuming) enterPlay();
-    else startStory(false,enterPlay);
+    beginCase(savedCase,name,className,resuming);
   });
   (input.value?classInput:input).focus();
 }
