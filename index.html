@@ -42,9 +42,9 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 
 /* ---------- page navigation ---------- */
 #pageSteps{
-  flex:0 0 auto;display:flex;align-items:center;gap:12px;
+  position:fixed;inset-inline:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  z-index:25;display:flex;align-items:center;gap:12px;pointer-events:none;
   width:min(1040px,calc(100% - 24px));margin-inline:auto;
-  padding:6px 0 calc(10px + env(safe-area-inset-bottom,0px));
 }
 #pageSteps[hidden],#pageSteps .btn-gold[hidden]{display:none}
 #pageNextBtn{margin-inline-start:auto}
@@ -53,7 +53,7 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
   min-height:44px;padding:10px 22px;border:3px solid var(--wood-d);border-radius:16px;
   background:linear-gradient(180deg,#ffe07d,var(--gold));color:var(--wood-d);
   box-shadow:0 4px 0 var(--wood-d);font:1rem var(--head);cursor:pointer;
-  transition:transform .1s ease,box-shadow .1s ease;touch-action:manipulation;
+  transition:transform .1s ease,box-shadow .1s ease;touch-action:manipulation;pointer-events:auto;
 }
 #pageSteps .btn-gold:hover{filter:brightness(1.04)}
 #pageSteps .btn-gold:active{transform:translateY(4px);box-shadow:0 0 0 var(--wood-d)}
@@ -396,6 +396,14 @@ var Music = (function(){
   var pagePrevBtn = document.getElementById('pagePrevBtn'), pageNextBtn = document.getElementById('pageNextBtn');
   var pagesWithSteps = new Set(['#page4', '#page6', '#page7', '#page8', '#page9',
     '#operation-nightfall', '#page10', '#page11', '#dskp', '#references']);
+  var gameMenus = {
+    '#page6':['#case-menu', ':not([hidden])'],
+    '#page7':['#start-modal', ':not(.hidden)'],
+    '#page8':['#start-modal', ':not(.hidden)'],
+    '#page9':['#screen-title', '.active'],
+    '#operation-nightfall':['#menu', ':not([hidden],[inert])']
+  };
+  var gameMenuObserver = null;
   var cur = 0, frame = null, pendingByStudent = new Map();
   var studentDialog = document.getElementById('studentDialog');
   var studentBtn = document.getElementById('studentBtn');
@@ -486,9 +494,28 @@ var Music = (function(){
   sel.addEventListener('change', function(){ try { Music.gesture(); } catch (x) {} go(parseInt(sel.value, 10)); });
 
   /* ---------- page controller ---------- */
+  function preparePageSteps(f, page){
+    if (!pagesWithSteps.has(page.hash) || !f.contentDocument) return;
+    var doc = f.contentDocument;
+    var gameMenu = gameMenus[page.hash];
+    if (gameMenu) {
+      var menu = doc.querySelector(gameMenu[0]);
+      if (!menu) return;
+      var update = function(){ pageSteps.hidden = !menu.matches(gameMenu[1]); };
+      gameMenuObserver = new MutationObserver(update);
+      gameMenuObserver.observe(menu, {attributes:true, attributeFilter:['class','hidden','inert']});
+      update();
+    } else if (doc.body) {
+      var space = doc.createElement('div');
+      space.style.height = 'calc(68px + env(safe-area-inset-bottom,0px))';
+      space.setAttribute('aria-hidden', 'true');
+      doc.body.appendChild(space);
+    }
+  }
   function render(n){
     if (!student) return;
     if (n === cur && frame) return;
+    if (gameMenuObserver) { gameMenuObserver.disconnect(); gameMenuObserver = null; }
     if (frame){ frame.srcdoc = ''; frame.remove(); frame = null; }   // stops the old page's audio and timers
     if (cur && PAGE_META[cur - 1].hash === '#page3') Music.hold(false);
     cur = n;
@@ -499,8 +526,13 @@ var Music = (function(){
     f.title = PAGE_META[n - 1].title;
     f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write; pointer-lock');
     f.setAttribute('allowfullscreen', '');
-    f.addEventListener('load', function(){ if (f === frame) loading.classList.add('done'); });
     var page = PAGE_META[n - 1];
+    f.addEventListener('load', function(){
+      if (f !== frame) return;
+      loading.classList.add('done');
+      if (gameMenuObserver) { gameMenuObserver.disconnect(); gameMenuObserver = null; }
+      preparePageSteps(f, page);
+    });
     if (page.path) f.src = hostedPage(page.path);
     else f.srcdoc = PAGE_SRC[page.sourceIndex].replace('<script>window.__pipNav',
       '<script>window.__pipStudent = parent.getPipStudent();window.__pipNav');
