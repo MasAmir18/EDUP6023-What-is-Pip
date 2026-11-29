@@ -1,5 +1,5 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import { CompatRenderer } from './compat-renderer.js?v=3';
+import { CompatRenderer } from './compat-renderer.js?v=4';
 
 const clamp = T.MathUtils.clamp;
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

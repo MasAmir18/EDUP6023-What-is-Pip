@@ -66,7 +66,7 @@ export class CompatRenderer {
       const scale = Math.max(w / art.width, h / art.height);
       c.drawImage(
         art,
-        (w - art.width * scale) / 2,
+        (w - art.width * scale) * (w / h > 1.3 ? 0.77 : 0.56),
         (h - art.height * scale) / 2,
         art.width * scale,
         art.height * scale,

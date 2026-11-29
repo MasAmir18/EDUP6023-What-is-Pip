@@ -26,7 +26,7 @@ In Google Sites, choose **Insert → Embed → By URL** and paste the standalone
 
 ## Scoreboard
 
-Records stay on the current browser by default. For a separate classroom spreadsheet, create a sheet named **Archery**, copy `scoreboard.gs` into its Apps Script project, and deploy it as a web app with the audience needed for your course. Put the HTTPS deployment URL in `js/network-config.js`. The receiver records anonymous course results. The optional endpoint is writable by its configured audience, so these client-reported scores are suitable for practice reporting. A scoreboard outage does not interrupt play. An existing score collector requires an adapter if it uses a different payload format.
+Records stay on the current browser by default. For a separate classroom spreadsheet, create a sheet named **Archery**, copy `scoreboard.gs` into its Apps Script project, and set the script property `ARCHERY_SPREADSHEET_ID` to the ID from the spreadsheet URL. Deploy it as a web app with the audience needed for your course. Put the HTTPS deployment URL in `js/network-config.js`. The receiver records anonymous course results. The optional endpoint is writable by its configured audience, so these client-reported scores are suitable for practice reporting. A scoreboard outage does not interrupt play. An existing score collector requires an adapter if it uses a different payload format.
 
 ## Dependencies and assets
 

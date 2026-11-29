@@ -1,4 +1,4 @@
-import { iceServers } from './network-config.js?v=3';
+import { iceServers } from './network-config.js?v=4';
 
 const PROTOCOL = 1;
 const id = () =>

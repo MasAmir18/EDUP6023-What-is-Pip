@@ -1,8 +1,8 @@
-import { World } from './world.js?v=3';
-import { drawClue, levels, questions } from './levels.js?v=3';
-import { HostLink } from './link.js?v=3';
-import { Audio } from './audio.js?v=3';
-import { scoreboardURL } from './network-config.js?v=3';
+import { World } from './world.js?v=4';
+import { drawClue, levels, questions } from './levels.js?v=4';
+import { HostLink } from './link.js?v=4';
+import { Audio } from './audio.js?v=4';
+import { scoreboardURL } from './network-config.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));

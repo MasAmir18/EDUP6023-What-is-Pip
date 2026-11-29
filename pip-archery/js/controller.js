@@ -1,4 +1,4 @@
-import { makePeer, freshToken, sessionPattern, PROTOCOL } from './link.js?v=3';
+import { makePeer, freshToken, sessionPattern, PROTOCOL } from './link.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const status = $('status'),
@@ -159,6 +159,16 @@ function begin(nextRoom, nextKey) {
   if (!/^[\w-]{8,100}$/.test(nextRoom) || !sessionPattern.test(nextKey)) {
     message('Enter the full code shown on the game screen.');
     return;
+  }
+  if (desired) {
+    stopDraw('cancel');
+    send('bye');
+    epoch++;
+    clearTimeout(readyTimer);
+    clearTimeout(retryTimer);
+    conn?.close();
+    conn = null;
+    connected = false;
   }
   room = nextRoom;
   key = nextKey;

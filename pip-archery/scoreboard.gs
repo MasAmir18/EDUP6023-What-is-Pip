@@ -1,4 +1,4 @@
-// Spreadsheet-bound Google Apps Script. Create an "Archery" tab before deploying.
+// Set ARCHERY_SPREADSHEET_ID in Script Properties and create an "Archery" sheet.
 function doPost(event) {
   const reply = () => ContentService.createTextOutput('Received');
   if (!event || !event.postData || event.postData.length > 1500) return reply();
@@ -16,8 +16,9 @@ function doPost(event) {
   if (!keys.every(key => Number.isSafeInteger(data[key]) && data[key] >= 0 && data[key] <= 86400)) return reply();
   if (data.correct + data.wrong !== 4 || data.shots !== 4 + data.misses || data.stars < 1 || data.stars > 3) return reply();
 
-  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = spreadsheet && spreadsheet.getSheetByName('Archery');
+  const id = PropertiesService.getScriptProperties().getProperty('ARCHERY_SPREADSHEET_ID');
+  if (!id) return reply();
+  const sheet = SpreadsheetApp.openById(id).getSheetByName('Archery');
   if (sheet) sheet.appendRow([new Date(), data.course, ...keys.map(key => data[key])]);
   return reply();
 }
