@@ -126,7 +126,7 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="course/page-flight.css?v=intro-flyover">
+<link rel="stylesheet" href="course/page-flight.css?v=welcome-flyover">
 </head>
 <body>
 
@@ -562,9 +562,9 @@ var Music = (function(){
     studentBtn.hidden = false;
     if (switching) {
       hideToast();
-      go(1);
+      go(1, true);
     } else {
-      route();
+      render(pageFromLocation(), true);
     }
   });
 
@@ -618,6 +618,7 @@ var Music = (function(){
     flight.hidden = true;
     delete flight.dataset.phase;
     delete flight.dataset.introFlight;
+    delete flight.dataset.welcomeFlight;
     flightTarget = 0;
     if (frame) frame.inert = false;
   }
@@ -649,41 +650,44 @@ var Music = (function(){
     clearTimeout(flightTimer);
     flight.dataset.phase = 'covered';
     setFlightDestination(flightTarget);
-    if (flightTarget === cur) leaveFlight();
-    else showPage(flightTarget);
+    var welcome = flight.hasAttribute('data-welcome-flight');
+    if (flightTarget === cur && !welcome) leaveFlight();
+    else showPage(flightTarget, welcome);
   }
-  function render(n){
+  function render(n, welcome){
     if (!student) return;
-    if (!cur || reduceMotion.matches) {
+    if (reduceMotion.matches || (!cur && !welcome && flight.hidden)) {
       finishFlight();
-      showPage(n);
+      showPage(n, welcome);
       return;
     }
     var phase = flight.dataset.phase;
-    var introFlight = n === 1 || cur === 1;
+    var introFlight = welcome || n === 1 || cur === 1;
     var startsFlyover = introFlight && !flight.hasAttribute('data-intro-flight');
-    if ((phase === 'cover' || phase === 'covered') && !startsFlyover) {
+    if (!welcome && (phase === 'cover' || phase === 'covered') && !startsFlyover) {
       setFlightDestination(n);
       if (phase === 'covered') showPage(n);
       return;
     }
-    if (n === cur) return;
+    if (n === cur && !welcome) return;
     finishFlight();
     setFlightDestination(n);
     flight.dataset.direction = n > cur ? 'forward' : 'back';
     if (introFlight) flight.dataset.introFlight = '';
+    if (welcome) flight.dataset.welcomeFlight = '';
     flight.hidden = false;
-    frame.inert = true;
+    if (frame) frame.inert = true;
     animateFlight('cover', coverPage);
   }
   reduceMotion.addEventListener('change', function(){
     if (!reduceMotion.matches || flight.hidden) return;
     var destination = flightTarget;
+    var welcome = flight.hasAttribute('data-welcome-flight') && flight.dataset.phase === 'cover';
     finishFlight();
-    if (destination) showPage(destination);
+    if (destination) showPage(destination, welcome);
   });
-  function showPage(n){
-    if (n === cur && frame) return;
+  function showPage(n, refresh){
+    if (n === cur && frame && !refresh) return;
     clearTimeout(pageRevealTimer);
     if (gameMenuObserver) { gameMenuObserver.disconnect(); gameMenuObserver = null; }
     if (frame){ frame.srcdoc = ''; frame.remove(); frame = null; }   // stops the old page's audio and timers
@@ -747,21 +751,24 @@ var Music = (function(){
       else if (active === pageNextBtn && pageNextBtn.hidden) pagePrevBtn.focus();
     }
   }
-  function go(n){
+  function go(n, welcome){
     if (n < 1 || n > N) return;
     /* Only touch the address bar on a normal stand-alone page. Inside Google Sites the frame is
        about:srcdoc / a data page and changing its hash reloads it back to page 1 (menu "does nothing"). */
     var hash = PAGE_META[n - 1].hash;
     try { if (window.top === window && /^(https?|file):$/.test(location.protocol) && location.hash !== hash) location.hash = hash; } catch (e) {}
-    render(n);                                                                             // never depend on the URL to change pages
+    render(n, welcome);                                                                    // never depend on the URL to change pages
   }
-  function route(){
+  function pageFromLocation(){
     var n = PAGE_META.findIndex(function(page){ return page.hash === location.hash; }) + 1;
     if (!n){
       n = 1;
       try { history.replaceState(null, '', PAGE_META[0].hash); } catch (e) {}
     }
-    render(n);                                                                             // always starts on page 1 (Intro) by default
+    return n;
+  }
+  function route(){
+    render(pageFromLocation());
   }
   [prevBtn, pagePrevBtn].forEach(function(button){
     button.addEventListener('click', function(){ Music.gesture(); go((flightTarget || cur) - 1); });

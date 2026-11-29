@@ -216,19 +216,26 @@
   --flight-mask-out:inset(0 0 100% round 0 0 45% 45%);
   --flight-sheet-in:none;
   --flight-sheet-out:none;
-  --flight-top:#175487;
-  --flight-bottom:#163456;
-  --flight-accent:#d1eaff;
+  --flight-top:#3c286c;
+  --flight-bottom:#202240;
+  --flight-accent:#f9db99;
+}
+#pageFlight[data-welcome-flight]{
+  --flight-cover-time:520ms;
+  --flight-leave-time:490ms;
 }
 #pageFlight[data-intro-flight] .flight-sheet{scale:none}
 #pageFlight[data-intro-flight] .flight-curtain{
+  background:linear-gradient(150deg,#245c72,#584293 49%,#a94775 78%,#a67645);
   background:
-    radial-gradient(ellipse at 72% 15%,#eff8ff8a,transparent 36%),
-    radial-gradient(ellipse at 3% 78%,#85b5d3a8,transparent 25%),
-    radial-gradient(ellipse at 95% 83%,#a5ccd891,transparent 28%),
-    linear-gradient(160deg,#2576ae 0%,#367eac 43%,#214864 100%);
+    repeating-radial-gradient(ellipse at 50% 34%,transparent 0 14%,#f7e4b52b 14.2% 14.4%,transparent 14.7% 22%),
+    radial-gradient(ellipse at 52% 0%,#ffdb9c40,transparent 46%),
+    radial-gradient(ellipse at 9% 79%,#229f91e6,transparent 59%),
+    radial-gradient(ellipse at 98% 25%,#ce5099d4,transparent 54%),
+    radial-gradient(ellipse at 93% 102%,#e9a35eea,transparent 53%),
+    linear-gradient(149deg,#2e476f,#57418d 49%,var(--flight-bottom));
 }
-#pageFlight[data-intro-flight] :is(.flight-specks,.flight-plume,.flight-owl){display:none}
+#pageFlight[data-intro-flight] :is(.flight-plume,.flight-owl){display:none}
 #pageFlight[data-intro-flight] .intro-flyover{position:absolute;inset:0;display:block}
 .intro-smoke{position:absolute;inset:0;width:100%;height:100%}
 .intro-formation{
