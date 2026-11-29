@@ -91,7 +91,10 @@
 @keyframes pip-wing-right{from{transform:rotate(-11deg) scaleY(.86)}to{transform:rotate(18deg) scaleY(1)}}
 @keyframes destination-in{from{opacity:0;transform:translate(-50%,5px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes flight-trail{from,to{opacity:0}45%{opacity:.8}}
-@media (prefers-reduced-motion:reduce){#pageFlight{display:none}}
+@media (prefers-reduced-motion:reduce){
+  #pageFlight{display:none}
+  .flight-wing{animation:none}
+}
 
 /* Rising banner and compass diamond. */
 #pageFlight[data-theme="team"]{

@@ -38,13 +38,15 @@
   min-height:100%;padding:12px max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));
   outline:none;
 }
-.reward-model{
+.reward-mascot{
+  --bird-wing:#a36a43;--bird-body:#9b643f;--bird-belly:#f1d0a4;--bird-cap-fill:#3e4482;
   position:relative;z-index:1;width:min(92vw,56vh,480px);aspect-ratio:1;
   margin-block:-5% -8%;
-  background:url("../assets/reward/pip-portrait.webp") 100% 50%/1000% 100% no-repeat;
+  display:grid;place-items:center;
   filter:drop-shadow(0 9px 13px #1407009c) drop-shadow(0 0 22px #ffd0747d);
-  animation:reward-poses .58s steps(9,end) both,reward-arrival .58s cubic-bezier(.2,.75,.28,1) both;
+  animation:reward-arrival .58s cubic-bezier(.2,.75,.28,1) both;
 }
+.reward-mascot svg{display:block;width:92%;overflow:visible}
 .reward-identity{width:min(86vw,480px);min-height:135px;display:grid}
 .reward-card{
   position:relative;z-index:2;align-self:center;display:grid;justify-items:center;gap:.22rem;
@@ -96,7 +98,6 @@
 #studentReward[data-phase="reveal"] .reward-card::after{animation:reward-shine .88s .06s ease-out both}
 #studentReward[data-phase="reveal"] .reward-card h2{animation:reward-tier .36s cubic-bezier(.2,.86,.32,1.26) both}
 @keyframes reward-rays{to{rotate:360deg}}
-@keyframes reward-poses{from{background-position:0 50%}to{background-position:100% 50%}}
 @keyframes reward-arrival{
   from{opacity:0;transform:translateY(38px) scale(.58)}
   43%{opacity:1}
@@ -132,7 +133,7 @@
 }
 @media (max-height:480px) and (orientation:landscape){
   .reward-layout{grid-template-columns:min(42vw,50vh) min(48vw,480px);align-items:center}
-  .reward-model{width:min(44vw,76vh);margin:0}
+  .reward-mascot{width:min(44vw,76vh);margin:0}
   .reward-identity{width:100%}
   .reward-halo,.reward-sparks i{left:31%}
 }

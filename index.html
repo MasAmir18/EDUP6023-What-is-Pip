@@ -126,9 +126,8 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="course/page-flight.css?v=pip-reward">
-<link rel="stylesheet" href="course/student-reward.css">
-<link rel="preload" as="image" href="assets/reward/pip-portrait.webp">
+<link rel="stylesheet" href="course/page-flight.css?v=pip-2d">
+<link rel="stylesheet" href="course/student-reward.css?v=pip-2d">
 </head>
 <body>
 
@@ -159,7 +158,9 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
     <div class="reward-sparks"></div>
   </div>
   <div class="reward-layout" tabindex="-1" autofocus>
-    <div class="reward-model" aria-hidden="true"></div>
+    <div class="reward-mascot" aria-hidden="true">
+      <svg viewBox="0 0 320 238"><use href="#flightBird"/></svg>
+    </div>
     <div class="reward-identity" role="status" aria-atomic="true">
       <div class="reward-card" hidden>
         <h2>Legendary Explorer</h2>
@@ -230,7 +231,7 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
         <path d="M150 117q10-7 20 0l-9 17q-1 2-3 0z" fill="#ffad32" stroke="#c97922" stroke-width="2"/>
         <g opacity="var(--bird-cap,1)">
           <path d="M125 48v16q34 19 68 0V48Z" fill="#202653" stroke="#131d40" stroke-width="3"/>
-          <path d="m160 18 59 24-59 23-59-23Z" fill="url(#flightCapTone)" stroke="#131d40" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="m160 18 59 24-59 23-59-23Z" fill="var(--bird-cap-fill,url(#flightCapTone))" stroke="#131d40" stroke-width="3.5" stroke-linejoin="round"/>
           <path d="M161 40q22 2 42 10v23" fill="none" stroke="#f4c95d" stroke-width="3.5" stroke-linecap="round"/>
           <path d="M203 70q6 5 6 13h-12q0-8 6-13Z" fill="#f4c95d"/>
         </g>
