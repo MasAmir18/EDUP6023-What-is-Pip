@@ -1,5 +1,5 @@
 import { makePeer, PROTOCOL, freshToken, sessionPattern } from '../../pip-archery/js/link.js?bowling=1';
-import { BowlingGesture, orientationVector, relativeAim, asRadians } from './gesture.js?v=1';
+import { BowlingGesture, orientationVector, relativeAim, asRadians } from './gesture.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const client = freshToken(),

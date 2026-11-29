@@ -1,10 +1,10 @@
 import { HostLink } from '../../pip-archery/js/link.js?bowling=1';
 import { drawClue, questions } from '../../pip-archery/js/levels.js?v=4';
 import { Audio } from '../../pip-archery/js/audio.js?v=4';
-import { courses, balls, bonusCourse } from './courses.js?v=1';
-import { BowlingPhysics, CENTERS, PIN_Z } from './physics.js?v=1';
-import { Venue } from './venue.js?v=1';
-import { scoreboardURL } from './scoreboard-config.js?v=1';
+import { courses, balls, bonusCourse } from './courses.js?v=2';
+import { BowlingPhysics, CENTERS, PIN_Z } from './physics.js?v=2';
+import { Venue } from './venue.js?v=2';
+import { scoreboardURL } from './scoreboard-config.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -137,7 +137,8 @@ function renderVenues() {
       const button = document.createElement('button');
       button.className = 'venue';
       button.setAttribute('aria-pressed', String(i === selected));
-      button.style.setProperty('--thumb', 'url(assets/venue-' + (i + 1) + '.webp)');
+      const thumbnail = new URL('../assets/venue-' + (i + 1) + '.webp', import.meta.url);
+      button.style.setProperty('--thumb', 'url("' + thumbnail.href + '")');
       const title = document.createElement('b'),
         sub = document.createElement('small');
       title.textContent = course.name;
@@ -670,8 +671,11 @@ function results() {
 function localAim(clientX) {
   wantsPhone = false;
   usingPhone = false;
-  const pct = clamp(clientX / innerWidth, 0, 1);
-  goalAim = clamp((pct - 0.5) * 4.1, -1, 1);
+  // Map the pointer across the visible pin deck. The projected guide updates as the camera moves.
+  const reach = config.assist ? 6.52 : 7.18;
+  const [left] = venue.project(-reach, 0.35, PIN_Z);
+  const [right] = venue.project(reach, 0.35, PIN_Z);
+  goalAim = clamp(((clientX - left) / Math.max(1, right - left)) * 2 - 1, -1, 1);
   if (source === 'pointer') desktopSpin = clamp((clientX - lastX) / 90, -0.75, 0.75);
   lastX = clientX;
 }
@@ -749,7 +753,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function loop(now) {
-  const delta = Math.min(0.1, (now - (lastFrame || now)) / 1000);
+  const delta = Math.min(0.25, (now - (lastFrame || now)) / 1000);
   lastFrame = now;
   if (venue && physics && phase !== 'menu') {
     if (!paused) {

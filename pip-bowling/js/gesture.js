@@ -10,6 +10,9 @@ export class BowlingGesture {
     this.anchor = tilt;
     this.started = now;
     this.backSign = 0;
+    this.linearSign = 0;
+    this.linearMs = 0;
+    this.linearBack = false;
     this.peak = 0;
     this.power = 0;
     this.last = null;
@@ -24,10 +27,15 @@ export class BowlingGesture {
     const minimum = assisted ? 0.1 : 0.17;
     const usefulAccel = assisted ? 0.9 : 1.6;
     this.last = { now, tilt };
-    if (
-      this.phase === 'ready' &&
-      (position > minimum || (Math.abs(accel) > usefulAccel && position > minimum * 0.44))
-    ) {
+    if (this.phase === 'ready') {
+      const impulse = Math.abs(accel) > usefulAccel * 1.32 ? Math.sign(accel) : 0;
+      this.linearMs = impulse && impulse === this.linearSign ? this.linearMs + dt : 0;
+      this.linearSign = impulse;
+    }
+    const rotationalBack =
+      position > minimum || (Math.abs(accel) > usefulAccel && position > minimum * 0.44);
+    if (this.phase === 'ready' && (rotationalBack || this.linearMs > 0.058)) {
+      this.linearBack = !rotationalBack;
       this.phase = 'back';
       this.backSign = Math.sign(change) || Math.sign(speed) || 1;
       this.peak = position;
@@ -38,7 +46,10 @@ export class BowlingGesture {
       const returning = this.peak - position;
       const forward =
         speed * this.backSign < -(assisted ? 0.34 : 0.68) || angular * this.backSign < -1.1;
-      if (now - this.backAt > 45 && forward && returning > minimum * 0.26) {
+      const rotationReturn = now - this.backAt > 45 && forward && returning > minimum * 0.26;
+      const linearReturn =
+        this.linearBack && now - this.backAt > 115 && accel * this.linearSign < -usefulAccel * 1.45;
+      if (rotationReturn || linearReturn) {
         this.phase = 'forward';
         this.releaseTime = now;
       }

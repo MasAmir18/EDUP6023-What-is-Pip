@@ -1,6 +1,6 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import { makePip } from '../../pip-archery/js/world.js?bowling=1';
-import { BALL_RADIUS, CENTERS, PIN_Z } from './physics.js?v=1';
+import { BALL_RADIUS, CENTERS, PIN_Z } from './physics.js?v=2';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const color = (n) => '#' + n.toString(16).padStart(6, '0');

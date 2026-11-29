@@ -135,7 +135,7 @@ export class BowlingPhysics {
   tick(delta, elapsed) {
     this.moveObstacles(elapsed);
     if (!this.ball) return null;
-    this.accumulator += Math.min(0.125, delta);
+    this.accumulator += Math.min(0.25, delta);
     while (this.accumulator >= STEP) {
       this.accumulator -= STEP;
       const body = this.ball,
