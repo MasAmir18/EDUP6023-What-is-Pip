@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#153c38">
+  <meta name="description" content="Play five tropical archery courses and practice English prepositions with Pip.">
+  <title>Pip · Preposition Archery Resort</title>
+  <link rel="stylesheet" href="css/game.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div id="scene" aria-hidden="true"></div>
+  <header class="top">
+    <a class="brand" href="../" target="_top"><span class="brand-mark">P</span><span>PIP <small>LANGUAGE EXPLORER QUEST</small></span></a>
+    <nav aria-label="Game tools">
+      <a class="glass standalone" href="./" target="_blank" rel="noopener">Open full game ↗</a>
+      <button class="glass" data-open="help">How to play</button>
+      <button class="glass" data-open="settings" aria-label="Settings">⚙</button>
+    </nav>
+  </header>
+  <main>
+    <section id="menu" class="menu" aria-label="Main menu">
+      <div class="hero">
+        <span class="eyebrow"><i></i> PIP'S TROPICAL RANGE</span>
+        <h1>Preposition<br><em>Archery Resort</em></h1>
+        <p>Read the picture, aim Pip’s bow, and hit the word that fits.</p>
+        <div class="actions">
+          <button class="gold" id="play">Play selected course <span>→</span></button>
+          <button class="glass" data-open="pair">Connect phone <span>↗</span></button>
+        </div>
+        <button class="text-button" data-open="leaderboard">View local leaderboard <span>↗</span></button>
+      </div>
+      <aside class="courses">
+        <div class="course-heading"><h2>Choose a course</h2><span>5 courses</span></div>
+        <div id="course-list" role="group" aria-label="Courses"></div>
+      </aside>
+    </section>
+    <section id="game" hidden aria-label="Archery game">
+      <div class="question panel">
+        <canvas id="clue" width="250" height="148" role="img" aria-label="Spatial clue"></canvas>
+        <div><p id="progress" class="eyebrow"></p><h2 id="question"></h2></div>
+      </div>
+      <div class="game-tools">
+        <button class="glass" id="connection" data-open="pair">Connect phone</button>
+        <button class="glass" id="pause">Pause</button>
+      </div>
+      <div id="range" tabindex="0" role="region" aria-label="Aim on the range, then hold and release Space or the pointer."></div>
+      <div id="labels" aria-hidden="true"></div>
+      <div id="keyboard-targets" hidden aria-label="Accessible target selection"></div>
+      <div id="reticle" hidden aria-hidden="true">+</div>
+      <div id="notice" class="notice panel" role="status" hidden></div>
+      <div class="game-bottom panel">
+        <span>Score <b id="score">0</b></span><span>Combo <b id="combo">0</b></span><span>Arrows <b id="arrows">0</b></span><span>Wind <b id="wind">—</b></span><label>Draw <progress id="draw-meter" max="1" value="0"></progress></label>
+      </div>
+    </section>
+  </main>
+  <footer id="menu-footer"><span><i></i> <span id="input-status">Mouse & keyboard ready</span></span><span id="location">Training Grounds</span><span>LANGUAGE EXPLORER QUEST</span></footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><button class="close" id="close-dialog" aria-label="Close dialog">×</button></div><div id="dialog-body"></div></dialog>
+  <noscript>This game requires JavaScript and WebGL.</noscript>
+</body>
+</html>
