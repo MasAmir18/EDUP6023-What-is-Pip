@@ -220,10 +220,6 @@
   --flight-bottom:#202240;
   --flight-accent:#f9db99;
 }
-#pageFlight[data-welcome-flight]{
-  --flight-cover-time:520ms;
-  --flight-leave-time:490ms;
-}
 #pageFlight[data-intro-flight] .flight-sheet{scale:none}
 #pageFlight[data-intro-flight] .flight-curtain{
   background:linear-gradient(150deg,#245c72,#584293 49%,#a94775 78%,#a67645);

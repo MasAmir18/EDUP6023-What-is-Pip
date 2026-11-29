@@ -126,7 +126,9 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="course/page-flight.css?v=welcome-flyover">
+<link rel="stylesheet" href="course/page-flight.css?v=pip-reward">
+<link rel="stylesheet" href="course/student-reward.css">
+<link rel="preload" as="image" href="assets/reward/pip-portrait.webp">
 </head>
 <body>
 
@@ -151,6 +153,23 @@ body{font-family:var(--head);color:var(--parch);display:flex;flex-direction:colu
     </div>
   </form>
 </dialog>
+<dialog id="studentReward" aria-label="Student welcome">
+  <div class="reward-scene" aria-hidden="true">
+    <div class="reward-halo"></div>
+    <div class="reward-sparks"></div>
+  </div>
+  <div class="reward-layout" tabindex="-1" autofocus>
+    <div class="reward-model" aria-hidden="true"></div>
+    <div class="reward-identity" role="status" aria-atomic="true">
+      <div class="reward-card" hidden>
+        <h2>Legendary Explorer</h2>
+        <p id="rewardStudentName" dir="auto"></p>
+        <p id="rewardStudentClass" dir="auto"></p>
+      </div>
+    </div>
+  </div>
+</dialog>
+<audio id="rewardChime" src="assets/reward/explorer-chime.mp3" preload="auto"></audio>
 <div id="vmodal" hidden role="dialog" aria-modal="true" aria-label="Video player">
   <div id="vbox">
     <div id="vbar"><b id="vtitle"></b>
@@ -469,11 +488,19 @@ var Music = (function(){
     else if (want && !onIntro) start();
   });
   ui();
-  return { gesture: gesture, duck: duck, toggle: toggle, page: page, hold: hold, setVol: setVol };
+  function playReward(){
+    if (!want || vol === 0) return;
+    var chime = document.getElementById('rewardChime');
+    chime.volume = vol * .9;
+    chime.currentTime = 0;
+    chime.play().catch(function(){});
+  }
+  return { gesture: gesture, duck: duck, toggle: toggle, page: page, hold: hold, setVol: setVol, playReward: playReward };
 })();
 </script>
 
 <script src="course/forest-depth.js"></script>
+<script src="course/student-reward.js"></script>
 <script>
 (function(){
   'use strict';
@@ -506,6 +533,7 @@ var Music = (function(){
   var flightAnimation;
   var cur = 0, frame = null, pendingByStudent = new Map();
   var studentDialog = document.getElementById('studentDialog');
+  var studentReward = document.getElementById('studentReward');
   var studentBtn = document.getElementById('studentBtn');
   var studentForm = document.getElementById('studentForm');
   var studentName = document.getElementById('studentName');
@@ -560,12 +588,17 @@ var Music = (function(){
     try { sessionStorage.setItem(studentKey, JSON.stringify(student)); } catch (e) {}
     studentDialog.close();
     studentBtn.hidden = false;
-    if (switching) {
-      hideToast();
-      go(1, true);
-    } else {
-      render(pageFromLocation(), true);
+    if (switching) hideToast();
+    finishFlight();
+    function enterCourse(){
+      if (switching) setPageHash(1);
+      showPage(switching ? 1 : pageFromLocation(), true);
     }
+    if (window.playPipReward) {
+      Music.duck(true);
+      Music.playReward();
+      window.playPipReward(student, enterCourse);
+    } else enterCourse();
   });
 
   /* ---------- tabs ---------- */
@@ -618,7 +651,6 @@ var Music = (function(){
     flight.hidden = true;
     delete flight.dataset.phase;
     delete flight.dataset.introFlight;
-    delete flight.dataset.welcomeFlight;
     flightTarget = 0;
     if (frame) frame.inert = false;
   }
@@ -650,41 +682,38 @@ var Music = (function(){
     clearTimeout(flightTimer);
     flight.dataset.phase = 'covered';
     setFlightDestination(flightTarget);
-    var welcome = flight.hasAttribute('data-welcome-flight');
-    if (flightTarget === cur && !welcome) leaveFlight();
-    else showPage(flightTarget, welcome);
+    if (flightTarget === cur) leaveFlight();
+    else showPage(flightTarget);
   }
-  function render(n, welcome){
+  function render(n){
     if (!student) return;
-    if (reduceMotion.matches || (!cur && !welcome && flight.hidden)) {
+    if (!cur || reduceMotion.matches) {
       finishFlight();
-      showPage(n, welcome);
+      showPage(n);
       return;
     }
     var phase = flight.dataset.phase;
-    var introFlight = welcome || n === 1 || cur === 1;
+    var introFlight = n === 1 || cur === 1;
     var startsFlyover = introFlight && !flight.hasAttribute('data-intro-flight');
-    if (!welcome && (phase === 'cover' || phase === 'covered') && !startsFlyover) {
+    if ((phase === 'cover' || phase === 'covered') && !startsFlyover) {
       setFlightDestination(n);
       if (phase === 'covered') showPage(n);
       return;
     }
-    if (n === cur && !welcome) return;
+    if (n === cur) return;
     finishFlight();
     setFlightDestination(n);
     flight.dataset.direction = n > cur ? 'forward' : 'back';
     if (introFlight) flight.dataset.introFlight = '';
-    if (welcome) flight.dataset.welcomeFlight = '';
     flight.hidden = false;
-    if (frame) frame.inert = true;
+    frame.inert = true;
     animateFlight('cover', coverPage);
   }
   reduceMotion.addEventListener('change', function(){
     if (!reduceMotion.matches || flight.hidden) return;
     var destination = flightTarget;
-    var welcome = flight.hasAttribute('data-welcome-flight') && flight.dataset.phase === 'cover';
     finishFlight();
-    if (destination) showPage(destination, welcome);
+    if (destination) showPage(destination);
   });
   function showPage(n, refresh){
     if (n === cur && frame && !refresh) return;
@@ -751,13 +780,19 @@ var Music = (function(){
       else if (active === pageNextBtn && pageNextBtn.hidden) pagePrevBtn.focus();
     }
   }
-  function go(n, welcome){
-    if (n < 1 || n > N) return;
+  function canRouteByHash(){
+    return window.top === window && /^(https?|file):$/.test(location.protocol);
+  }
+  function setPageHash(n){
     /* Only touch the address bar on a normal stand-alone page. Inside Google Sites the frame is
        about:srcdoc / a data page and changing its hash reloads it back to page 1 (menu "does nothing"). */
     var hash = PAGE_META[n - 1].hash;
-    try { if (window.top === window && /^(https?|file):$/.test(location.protocol) && location.hash !== hash) location.hash = hash; } catch (e) {}
-    render(n, welcome);                                                                    // never depend on the URL to change pages
+    try { if (canRouteByHash() && location.hash !== hash) location.hash = hash; } catch (e) {}
+  }
+  function go(n){
+    if (studentReward.open || n < 1 || n > N) return;
+    setPageHash(n);
+    render(n);  // Never depend on the URL to change pages.
   }
   function pageFromLocation(){
     var n = PAGE_META.findIndex(function(page){ return page.hash === location.hash; }) + 1;
@@ -768,8 +803,9 @@ var Music = (function(){
     return n;
   }
   function route(){
-    render(pageFromLocation());
+    if (!studentReward.open) render(pageFromLocation());
   }
+  studentReward.addEventListener('close', function(){ if (canRouteByHash()) route(); });
   [prevBtn, pagePrevBtn].forEach(function(button){
     button.addEventListener('click', function(){ Music.gesture(); go((flightTarget || cur) - 1); });
   });
@@ -808,7 +844,7 @@ var Music = (function(){
 
   addEventListener('message', function(e){
     if (!frame || e.source !== frame.contentWindow) return;          // only the page on screen may talk to the shell
-    if (flight.dataset.phase === 'cover') return;
+    if ((studentReward.open && studentReward.dataset.phase !== 'fade') || flight.dataset.phase === 'cover') return;
     var d = e.data; if (!d || typeof d !== 'object') return;
     if (d.type === 'pip-nav') go(cur + (d.dir === 'prev' ? -1 : 1));
     else if (d.type === 'pip-score') queueScore(d);
