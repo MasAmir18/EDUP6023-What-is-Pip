@@ -605,6 +605,13 @@ var Music = (function(){
       if (flightAnimation === animation) next();
     }, function(){});
   }
+  function setFlightDestination(n){
+    flightTarget = n;
+    var page = PAGE_META[n - 1];
+    flightDestination.textContent = page.title;
+    // Retarget the design only when the moving curtain is already closed.
+    if (flight.dataset.phase !== 'cover') flight.dataset.theme = page.label.toLowerCase();
+  }
   function leaveFlight(){
     if (flight.dataset.phase !== 'covered') return;
     animateFlight('leave', finishFlight, leaveTime);
@@ -613,6 +620,7 @@ var Music = (function(){
     if (flight.dataset.phase !== 'cover') return;
     clearTimeout(flightTimer);
     flight.dataset.phase = 'covered';
+    setFlightDestination(flightTarget);
     if (flightTarget === cur) leaveFlight();
     else showPage(flightTarget);
   }
@@ -625,15 +633,13 @@ var Music = (function(){
     }
     var phase = flight.dataset.phase;
     if (phase === 'cover' || phase === 'covered') {
-      flightTarget = n;
-      flightDestination.textContent = PAGE_META[n - 1].title;
+      setFlightDestination(n);
       if (phase === 'covered') showPage(n);
       return;
     }
     if (n === cur) return;
     finishFlight();
-    flightTarget = n;
-    flightDestination.textContent = PAGE_META[n - 1].title;
+    setFlightDestination(n);
     flight.dataset.direction = n > cur ? 'forward' : 'back';
     flight.hidden = false;
     frame.inert = true;
