@@ -1,84 +1,119 @@
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const wrap = (n) => Math.atan2(Math.sin(n), Math.cos(n));
 const rad = Math.PI / 180;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + (a[2] ?? 0) * (b[2] ?? 0);
+const unit = (vector, length) => vector.map((value) => value / length);
+
 export class BowlingGesture {
   constructor() {
     this.cancel();
   }
-  hold(tilt = 0, now = 0) {
+  hold(tilt = 0, now = 0, bank = 0, assisted = true) {
     this.phase = 'ready';
-    this.anchor = tilt;
+    this.origin = [tilt, bank];
+    this.lastAngle = { values: this.origin, at: now };
     this.started = now;
-    this.backSign = 0;
-    this.linearSign = 0;
-    this.linearMs = 0;
-    this.linearBack = false;
+    this.assisted = assisted;
+    this.rotationAxis = null;
+    this.linearAxis = null;
+    this.impulse = null;
     this.peak = 0;
     this.power = 0;
-    this.last = null;
-    this.releaseTime = 0;
+    this.spin = 0;
   }
-  update({ tilt, accel = 0, angular = 0, now, assisted = true, rotationAxis = 0 }) {
-    if (this.phase === 'idle') return;
-    const dt = this.last ? clamp((now - this.last.now) / 1000, 0.009, 0.1) : 0.02;
-    const speed = this.last ? wrap(tilt - this.last.tilt) / dt : 0;
-    const change = wrap(tilt - this.anchor);
-    const position = Math.abs(change);
-    const minimum = assisted ? 0.1 : 0.17;
-    const usefulAccel = assisted ? 0.9 : 1.6;
-    this.last = { now, tilt };
-    if (this.phase === 'ready') {
-      const impulse = Math.abs(accel) > usefulAccel * 1.32 ? Math.sign(accel) : 0;
-      this.linearMs = impulse && impulse === this.linearSign ? this.linearMs + dt : 0;
-      this.linearSign = impulse;
-    }
-    const rotationalBack =
-      position > minimum || (Math.abs(accel) > usefulAccel && position > minimum * 0.44);
-    if (this.phase === 'ready' && (rotationalBack || this.linearMs > 0.058)) {
-      this.linearBack = !rotationalBack;
-      this.phase = 'back';
-      this.backSign = Math.sign(change) || Math.sign(speed) || 1;
-      this.peak = position;
-      this.backAt = now;
-    }
-    if (this.phase === 'back') {
-      this.peak = Math.max(this.peak, position);
-      const returning = this.peak - position;
-      const forward =
-        speed * this.backSign < -(assisted ? 0.34 : 0.68) || angular * this.backSign < -1.1;
-      const rotationReturn = now - this.backAt > 45 && forward && returning > minimum * 0.26;
-      const linearReturn =
-        this.linearBack && now - this.backAt > 115 && accel * this.linearSign < -usefulAccel * 1.45;
-      if (rotationReturn || linearReturn) {
-        this.phase = 'forward';
-        this.releaseTime = now;
+  update({ tilt, bank = 0, acceleration, accel, angular = 0, now, rotationAxis = 0 }) {
+    if (this.phase === 'idle' || now < this.started) return;
+    const minimumTilt = this.assisted ? 0.075 : 0.15;
+    const minimumAcceleration = this.assisted ? 0.95 : 1.75;
+    const linear = acceleration ?? (Number.isFinite(accel) ? [0, 0, accel] : null);
+    let speed = 0;
+    let forwardRotation = false;
+    let forwardAcceleration = false;
+    if (Number.isFinite(tilt)) {
+      const vector = [wrap(tilt - this.origin[0]), wrap(bank - this.origin[1]) * 0.65];
+      const gap = Math.max(0.009, (now - this.lastAngle.at) / 1000);
+      const velocity = [
+        wrap(tilt - this.lastAngle.values[0]) / gap,
+        (wrap(bank - this.lastAngle.values[1]) * 0.65) / gap,
+      ];
+      this.lastAngle = { values: [tilt, bank], at: now };
+      const displacement = Math.hypot(...vector);
+      speed = gap <= 0.45 ? Math.hypot(...velocity) : 0;
+      if (
+        (this.phase === 'ready' || this.phase === 'back') &&
+        !this.rotationAxis &&
+        displacement >= minimumTilt
+      ) {
+        this.rotationAxis = unit(vector, displacement);
+        this.peak = displacement;
+        if (this.phase === 'ready') this.back(now);
+      } else if (this.phase === 'back' && this.rotationAxis) {
+        const along = dot(vector, this.rotationAxis);
+        this.peak = Math.max(this.peak, along);
+        const returned = this.peak - along;
+        forwardRotation =
+          now - this.backAt >= 38 &&
+          returned >= minimumTilt * 0.32 &&
+          (dot(velocity, this.rotationAxis) < -(this.assisted ? 0.18 : 0.45) ||
+            (this.assisted && returned > this.peak * 0.48));
       }
     }
-    if (this.phase === 'forward') {
-      const strength = Math.max(Math.abs(speed), Math.abs(angular) * 0.6, Math.abs(accel) * 0.24);
-      this.power = Math.max(this.power, clamp(0.24 + strength * 0.26, 0.24, 1));
-      this.spin = clamp(rotationAxis * 0.32, -1, 1);
-      if (now - this.releaseTime < 420 && this.backSign * speed < -0.27) this.releaseTime = now;
+    const accelerationSize = linear ? Math.hypot(...linear) : 0;
+    if (linear && this.phase !== 'forward') {
+      if (this.phase === 'ready') {
+        if (accelerationSize >= minimumAcceleration) {
+          const direction = unit(linear, accelerationSize);
+          if (!this.impulse || now - this.impulse.at > 135 || dot(direction, this.impulse.axis) < 0.44)
+            this.impulse = { axis: direction, at: now, samples: 1 };
+          else this.impulse.samples++;
+          if (this.impulse.samples >= 2 && now - this.impulse.at >= (this.assisted ? 24 : 42)) {
+            this.linearAxis = this.impulse.axis;
+            this.back(this.impulse.at);
+          }
+        } else if (this.impulse && now - this.impulse.at > 90) {
+          this.impulse = null;
+        }
+      } else if (this.linearAxis && now - this.backAt >= 62) {
+        forwardAcceleration = dot(linear, this.linearAxis) <= -minimumAcceleration;
+      }
     }
+    if (forwardRotation || forwardAcceleration) {
+      this.phase = 'forward';
+      this.releaseTime = now;
+    }
+    if (this.phase === 'forward') {
+      const strength = Math.max(speed, Math.abs(angular) * 0.55, accelerationSize * 0.26);
+      this.power = Math.max(this.power, clamp(0.25 + strength * 0.25, 0.25, 1));
+      if (rotationAxis) this.spin = clamp(rotationAxis * 0.32, -1, 1);
+    }
+  }
+  back(now) {
+    this.phase = 'back';
+    this.backAt = now;
   }
   release(now) {
     const shot =
       this.phase === 'forward' &&
-      this.last &&
-      now - this.last.now < 250 &&
-      now - this.releaseTime < 580 &&
-      now - this.started < 4800
-        ? { power: this.power, spin: this.spin ?? 0 }
+      now - this.releaseTime <= (this.assisted ? 1450 : 690) &&
+      now - this.started <= 15000
+        ? { power: this.power, spin: this.spin }
         : null;
     this.cancel();
     return shot;
   }
   cancel() {
     this.phase = 'idle';
-    this.last = null;
     this.power = 0;
     this.spin = 0;
   }
+}
+
+export function sensorVector(source) {
+  if (!source) return null;
+  const values = [source.x, source.y, source.z];
+  return values.some(Number.isFinite)
+    ? values.map((value) => (Number.isFinite(value) ? value : 0))
+    : null;
 }
 
 export function orientationVector(alpha, beta, gamma) {

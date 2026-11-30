@@ -11,10 +11,11 @@ export const sessionPattern = /^[a-f0-9]{24}$/;
 export const freshToken = id;
 
 export class HostLink {
-  constructor(update, input, controllerURL = new URL('../controller.html', import.meta.url)) {
+  constructor(update, input, controllerURL = new URL('../controller.html', import.meta.url), shotReplies = false) {
     this.update = update;
     this.input = input;
     this.controllerURL = controllerURL;
+    this.shotReplies = shotReplies;
     this.state = 'idle';
     this.epoch = 0;
     this.monitor = setInterval(() => {
@@ -133,17 +134,18 @@ export class HostLink {
         this.input('aim', {
           x: Math.min(0.99, Math.max(0.01, msg.x)),
           y: Math.min(0.99, Math.max(0.01, msg.y)),
-          ...(Object.hasOwn(msg, 'lane') ? { lane } : {}),
+          ...(Object.prototype.hasOwnProperty.call(msg, 'lane') ? { lane } : {}),
         });
       } else if (msg.type === 'draw' && client.draw === null) {
         client.draw = msg.seq;
-        this.input('draw', lane === null ? undefined : { lane });
+        const draw = this.shotReplies ? { draw: msg.seq, lane } : lane === null ? undefined : { lane };
+        this.input('draw', draw);
       } else if ((msg.type === 'release' || msg.type === 'cancel') && client.draw === msg.draw) {
         client.draw = null;
         const shot = Number.isFinite(msg.power) && Number.isFinite(msg.spin)
           ? { power: Math.min(1, Math.max(0, msg.power)), spin: Math.min(1, Math.max(-1, msg.spin)) }
           : undefined;
-        this.input(msg.type, shot);
+        this.input(msg.type, this.shotReplies ? { draw: msg.draw, shot } : shot);
       } else if (msg.type === 'recenter') {
         this.input('recenter');
       }

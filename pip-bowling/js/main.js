@@ -1,11 +1,11 @@
-import { HostLink } from '../../pip-archery/js/link.js?bowling=2';
-import { mountTutorial, reviewSteps } from './tutorial.js?v=3';
+import { HostLink } from '../../pip-archery/js/link.js?bowling=3';
+import { mountTutorial, reviewSteps } from './tutorial.js?v=4';
 import { drawClue, questions } from '../../pip-archery/js/levels.js?v=4';
 import { Audio } from '../../pip-archery/js/audio.js?v=4';
-import { courses, balls, bonusCourse } from './courses.js?v=3';
-import { BowlingPhysics, CENTERS, PIN_Z } from './physics.js?v=3';
-import { Venue } from './venue.js?v=3';
-import { scoreboardURL } from './scoreboard-config.js?v=3';
+import { courses, balls, bonusCourse } from './courses.js?v=4';
+import { BowlingPhysics, CENTERS, PIN_Z } from './physics.js?v=4';
+import { Venue } from './venue.js?v=4';
+import { scoreboardURL } from './scoreboard-config.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -49,6 +49,7 @@ let selected = 0,
   goalAim = 0,
   phoneAim = 0,
   phonePose = 0,
+  lastPhoneStage = null,
   phoneLane = null,
   shotLane = null;
 let pointer = null,
@@ -91,6 +92,7 @@ const host = new HostLink(
     $('game-phone').textContent = caption;
     $('input-status').textContent = linked ? 'Phone paired' : 'Mouse & keyboard ready';
     if (modal === 'pair') pairing(message);
+    if (linked) syncPhone(true);
   },
   (action, payload) => {
     if (action === 'aim') {
@@ -106,17 +108,26 @@ const host = new HostLink(
       phoneAim = 0;
       if (usingPhone) goalAim = 0;
     }
-    if (action === 'draw' && phase === 'ready' && !paused && !source) {
-      usingPhone = true;
-      wantsPhone = true;
-      goalAim = phoneAim;
-      begin('phone', payload?.lane ?? null);
-    }
-    if (action === 'release' && source === 'phone') {
-      if (payload) {
+    if (action === 'draw') {
+      const accepted = phase === 'ready' && !paused && !modal && !source;
+      if (accepted) {
+        usingPhone = true;
+        wantsPhone = true;
         goalAim = phoneAim;
-        roll('phone', payload);
-      } else cancel();
+        begin('phone', payload.lane);
+      }
+      host.event('bowling-draw', { draw: payload.draw, accepted, stage: phoneStage() });
+    }
+    if (action === 'release') {
+      const { draw, shot } = payload;
+      const accepted = source === 'phone' && shot && !paused && !modal && phase === 'ready';
+      if (accepted) {
+        goalAim = phoneAim;
+        roll('phone', shot);
+      } else if (source === 'phone') {
+        cancel();
+      }
+      host.event('bowling-release', { draw, accepted: Boolean(accepted), stage: phoneStage() });
     }
     if (action === 'cancel' && source === 'phone') cancel();
     if (action === 'disconnect') {
@@ -131,9 +142,28 @@ const host = new HostLink(
         open('pair', 'Phone connection lost. The game is paused while it reconnects.');
     }
   },
-  new URL('../controller.html?v=3', import.meta.url),
+  new URL('../controller.html?v=4', import.meta.url),
+  true,
 );
 addEventListener('pagehide', () => host.reset(false));
+
+function phoneStage() {
+  if (phase === 'menu') return 'menu';
+  if (phase === 'results' || phase === 'celebrate') return 'finished';
+  if (paused || modal) return 'paused';
+  if (phase === 'rolling') return 'rolling';
+  if (phase !== 'ready') return 'settling';
+  return source && source !== 'phone' ? 'busy' : 'ready';
+}
+
+function syncPhone(force = false) {
+  if (host.state !== 'connected') return;
+  const stage = phoneStage();
+  if (force || stage !== lastPhoneStage) {
+    lastPhoneStage = stage;
+    host.event('bowling-state', stage);
+  }
+}
 
 function renderVenues() {
   $('venues').replaceChildren(
@@ -203,6 +233,7 @@ function close() {
     return;
   }
   pause(false);
+  syncPhone();
 }
 function open(name, message) {
   modal = name;
@@ -214,7 +245,7 @@ function open(name, message) {
   }
   if (name === 'help') {
     body.innerHTML =
-      '<div id="help-tutorial"></div><p>Study the clue above the lanes. Bowl into the lane labelled with the preposition that fits. The next question appears automatically.</p><ol><li><b>Mouse or touch:</b> Move left or right to aim. Hold to build power, then release to bowl.</li><li><b>Keyboard:</b> Aim with A/D or the arrow keys. Hold and release Space. R centres aim and Escape pauses.</li><li><b>Phone:</b> Pair it, enable motion, and calibrate. Choose a lane with the phone arrows, then follow the illustrated swing steps.</li></ol><p>A gutter ball gives you another try. Bowl down all the pins in the correct lane for a Grammar Strike, or clear the rest on a second roll for a Grammar Spare.</p>';
+      '<div id="help-tutorial"></div><p>Study the clue above the lanes. Bowl into the lane labelled with the preposition that fits. The next question appears automatically.</p><ol><li><b>Mouse or touch:</b> Move left or right to aim. Hold to build power, then release to bowl.</li><li><b>Keyboard:</b> Aim with A/D or the arrow keys. Hold and release Space. R centres aim and Escape pauses.</li><li><b>Phone:</b> Pair the phone and choose a lane with its arrows. Tap Enable motion, wait for Motion release ready, then hold BOWL and swing. Use touch is available without sensors.</li></ol><p>A gutter ball gives you another try. Bowl down all the pins in the correct lane for a Grammar Strike, or clear the rest on a second roll for a Grammar Spare.</p>';
   }
   if (name === 'help') reviewSteps(mountTutorial($('help-tutorial')));
   if (name === 'pause') {
@@ -230,6 +261,7 @@ function open(name, message) {
   if (name === 'results') results();
   pause(true);
   if (!dialog.open) dialog.showModal();
+  syncPhone();
 }
 function pairing(message) {
   body.replaceChildren();
@@ -274,12 +306,20 @@ function pairing(message) {
   const buttons = document.createElement('div');
   buttons.className = 'dialog-actions';
   const go = button(
-    host.state === 'connected' ? 'Back to bowling' : 'Use desktop controls',
+    host.state === 'connected'
+      ? phase === 'menu'
+        ? 'Start selected venue'
+        : 'Resume bowling'
+      : 'Use desktop controls',
     'primary',
     () => {
       if (host.state === 'connected') {
         wantsPhone = true;
         usingPhone = true;
+        if (phase === 'menu') {
+          start();
+          return;
+        }
       } else {
         host.reset();
         wantsPhone = false;
@@ -443,6 +483,7 @@ function start() {
   list = questions(courses[selected]);
   nextFrame();
   range.focus({ preventScroll: true });
+  syncPhone();
 }
 function nextFrame() {
   if (!bonus && current === list.length) {
@@ -767,6 +808,7 @@ document.addEventListener('visibilitychange', () => {
 function loop(now) {
   const delta = Math.min(0.25, (now - (lastFrame || now)) / 1000);
   lastFrame = now;
+  syncPhone();
   if (venue && physics && phase !== 'menu') {
     if (!paused) {
       elapsed += delta;

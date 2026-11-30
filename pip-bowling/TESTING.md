@@ -10,6 +10,8 @@ The bowling physics and motion state machine can be tested without physical hard
 | Gesture logic | Synthetic sensor samples exercised backswing, forward swing, strength estimate, normal release, cancellation and stale release. |
 | Guided phone lanes | Tested all four lanes in all five venues with conflicting tilt and spin. Simulated moving barriers and strong lateral impacts. The ball stayed in the selected lane, and obstacles that stopped it still allowed a retry. |
 | Swing tutorial | Simulated sensor and pointer events exercised lane selection, hold-to-lock, separate replays for a missing backswing, missing forward swing and late release, and completion without sending a practice roll to the game. |
+| Swing and release regression | The motion detector recognizes gentle, sideways and acceleration-only swings and rejects incomplete and expired releases. Run `node --test pip-bowling/tests/gesture.test.mjs` from the repository root. |
+| Controller-to-game release | Ran the game and controller modules in separate test processes with a local PeerJS signalling server and a real WebRTC data channel. Used simulated device readings to verify that a valid swing launched the locked-lane ball and returned a roll acknowledgement. Verified that an incomplete swing only replayed its tutorial step. |
 | Phone sensors | Physical iPhone and Android testing pending for Bowling. Archery's previously verified pairing does not verify Bowling's swing detection. |
 | WebGL and Canvas | The 3D and Canvas renderers use a shared physics simulation. The browser used for testing disables WebGL. |
 | External integrations | Real Google Sites embedding, restrictive networks and the optional Google Sheets writer require testing in the intended environment. |

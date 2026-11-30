@@ -100,7 +100,8 @@ function illustration(c, step, time) {
   };
   const box = (x, y, width, height, radius, fill) => {
     c.beginPath();
-    c.roundRect(x, y, width, height, radius);
+    if (c.roundRect) c.roundRect(x, y, width, height, radius);
+    else c.rect(x, y, width, height);
     c.fillStyle = fill;
     c.fill();
   };

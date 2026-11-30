@@ -200,3 +200,14 @@ details label {
 #hint {
   margin-bottom: 7px;
 }
+
+.handset .game-status {
+  margin: 8px 0 5px;
+  padding: 7px 9px;
+  min-height: 0;
+  border: 1px solid #7ceae553;
+  border-radius: 8px;
+  color: #baf4e8;
+  background: #102e42;
+  font-weight: 700;
+}
