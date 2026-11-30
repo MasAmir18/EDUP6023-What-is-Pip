@@ -1,4 +1,5 @@
-// Set PIP_SPREADSHEET_ID in Project Settings > Script properties.
+// Paste the Google Sheet link where you want to save scores.
+const PIP_SHEET_URL = "";
 // Optional properties PIP_SCORES_SHEET and PIP_REVIEWS_SHEET override Scores and Reviews.
 const PIP_GAME_IDS = [
   'place',
@@ -137,9 +138,9 @@ function pipEntry_(request) {
 function pipTable_(action, create) {
   const properties = PropertiesService.getScriptProperties();
   const id = properties.getProperty('PIP_SPREADSHEET_ID');
-  if (!id) throw new Error('Set PIP_SPREADSHEET_ID in Script properties.');
+  if (!PIP_SHEET_URL && !id) throw new Error('Paste your Google Sheet link into PIP_SHEET_URL.');
   const { property, name, columns: headers } = PIP_TABLES[action];
-  const book = SpreadsheetApp.openById(id);
+  const book = PIP_SHEET_URL ? SpreadsheetApp.openByUrl(PIP_SHEET_URL) : SpreadsheetApp.openById(id);
   const sheetName = properties.getProperty(property) || name;
   const sheet = book.getSheetByName(sheetName) || (create ? book.insertSheet(sheetName) : null);
   if (!sheet) return null;
