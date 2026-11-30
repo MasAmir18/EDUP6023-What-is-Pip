@@ -712,6 +712,9 @@ function finish() {
       keepalive: true,
     }).catch(() => {});
   }
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'pip-score', game: 'bowling', score: stats.correct, max: stats.bonus ? 5 : 4 }, location.origin);
+  }
   $('feedback').hidden = true;
   phase = selected === 4 ? 'celebrate' : 'results';
   deadline = elapsed + 1.55;

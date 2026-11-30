@@ -595,6 +595,9 @@ function finish() {
       keepalive: true,
     }).catch(() => {});
   }
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'pip-score', game: 'archery', score: correct, max: queue.length }, location.origin);
+  }
   phase = 'results';
   reaction = { correct: true, age: 0 };
   audio.cue('victory');

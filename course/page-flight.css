@@ -145,6 +145,23 @@
   --flight-pattern:repeating-linear-gradient(105deg,transparent 0 6%,#ffba7e30 6.1% 6.4%,transparent 6.6% 16%);
   --pip-in-y:49vh;--pip-out-y:-52vh;--pip-bank:-29deg;
 }
+/* Archery opens through a bullseye. Bowling sweeps upward along the lane. */
+#pageFlight[data-theme="archery"]{
+  --flight-mask-in:circle(0% at 50% 44%);
+  --flight-mask-full:circle(120% at 50% 44%);
+  --flight-mask-out:circle(0% at 75% 44%);
+  --flight-top:#49663a;--flight-bottom:#13382c;--flight-accent:#fbd287;
+  --flight-pattern:repeating-radial-gradient(circle at 50% 44%,#e7b25630 0 7vmin,#f3d49912 7vmin 12vmin,#db9d4e50 12vmin 13vmin);
+  --pip-in-x:-48vw;--pip-in-y:18vh;--pip-out-x:66vw;--pip-out-y:3vh;--pip-bank:-8deg;
+}
+#pageFlight[data-theme="bowling"]{
+  --flight-mask-in:polygon(45% 100%,55% 100%,90% 110%,10% 110%);
+  --flight-mask-full:polygon(-45% -12%,145% -12%,160% 110%,-60% 110%);
+  --flight-mask-out:polygon(44% -10%,56% -10%,52% 0,48% 0);
+  --flight-top:#5f407b;--flight-bottom:#211a39;--flight-accent:#ffce99;
+  --flight-pattern:repeating-conic-gradient(from 150deg at 50% 16%,#f6be861d 0deg 4deg,transparent 4deg 16deg);
+  --pip-in-x:0vw;--pip-in-y:70vh;--pip-in-scale:.8;--pip-out-x:6vw;--pip-out-y:-75vh;--pip-bank:3deg;
+}
 #pageFlight[data-theme="station"]{
   --flight-mask-in:polygon(48% 45%,52% 45%,56% 50%,52% 55%,48% 55%,44% 50%);
   --flight-mask-full:polygon(-18% -12%,118% -12%,170% 50%,118% 112%,-18% 112%,-70% 50%);

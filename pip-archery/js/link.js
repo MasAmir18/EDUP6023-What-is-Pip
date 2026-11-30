@@ -10,33 +10,12 @@ export const makePeer = () =>
 export const sessionPattern = /^[a-f0-9]{24}$/;
 export const freshToken = id;
 
-function swingSample(msg) {
-  if (
-    !Number.isFinite(msg.power) ||
-    !Number.isFinite(msg.spin) ||
-    !['forehand', 'backhand', 'lob', 'smash'].includes(msg.stroke)
-  )
-    return null;
-  return {
-    power: Math.min(1, Math.max(0, msg.power)),
-    spin: Math.min(1, Math.max(-1, msg.spin)),
-    stroke: msg.stroke,
-  };
-}
-
 export class HostLink {
-  constructor(
-    update,
-    input,
-    controllerURL = new URL('../controller.html', import.meta.url),
-    shotReplies = false,
-    acceptSwings = false,
-  ) {
+  constructor(update, input, controllerURL = new URL('../controller.html', import.meta.url), shotReplies = false) {
     this.update = update;
     this.input = input;
     this.controllerURL = controllerURL;
     this.shotReplies = shotReplies;
-    this.acceptSwings = acceptSwings;
     this.state = 'idle';
     this.epoch = 0;
     this.monitor = setInterval(() => {
@@ -161,40 +140,14 @@ export class HostLink {
         });
       } else if (msg.type === 'draw' && client.draw === null) {
         client.draw = msg.seq;
-        const draw = this.shotReplies
-          ? { draw: msg.seq, lane, spot }
-          : lane === null
-            ? undefined
-            : { lane };
+        const draw = this.shotReplies ? { draw: msg.seq, lane, spot } : lane === null ? undefined : { lane };
         this.input('draw', draw);
       } else if ((msg.type === 'release' || msg.type === 'cancel') && client.draw === msg.draw) {
         client.draw = null;
-        const shot =
-          Number.isFinite(msg.power) && Number.isFinite(msg.spin)
-            ? { power: Math.min(1, Math.max(0, msg.power)), spin: Math.min(1, Math.max(-1, msg.spin)) }
-            : undefined;
+        const shot = Number.isFinite(msg.power) && Number.isFinite(msg.spin)
+          ? { power: Math.min(1, Math.max(0, msg.power)), spin: Math.min(1, Math.max(-1, msg.spin)) }
+          : undefined;
         this.input(msg.type, this.shotReplies ? { draw: msg.draw, shot } : shot);
-      } else if (this.acceptSwings && (msg.type === 'swing' || msg.type === 'swing-start')) {
-        const sample = swingSample(msg);
-        if (
-          !sample ||
-          ![msg.x, msg.age, msg.latency].every(Number.isFinite) ||
-          msg.age < 0 ||
-          msg.age > 360 ||
-          msg.latency < 0
-        )
-          return;
-        this.input('swing', {
-          ...sample,
-          aim: Math.min(1, Math.max(-1, msg.x)),
-          latency: Math.min(0.15, (msg.age + msg.latency / 2) / 1000),
-          ...(msg.type === 'swing-start' ? { gesture: msg.seq } : {}),
-        });
-      } else if (this.acceptSwings && msg.type === 'swing-power') {
-        const sample = swingSample(msg);
-        if (!sample || !Number.isSafeInteger(msg.gesture) || msg.gesture < 1 || msg.gesture >= msg.seq)
-          return;
-        this.input('swing-power', { ...sample, gesture: msg.gesture });
       } else if (msg.type === 'recenter') {
         this.input('recenter');
       }
