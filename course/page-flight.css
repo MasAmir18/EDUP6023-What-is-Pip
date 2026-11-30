@@ -284,3 +284,39 @@
 @keyframes intro-rise{from{top:calc(100% + 130px)}to{top:35%}}
 @keyframes intro-exit{from{top:35%}to{top:calc(-12% - 124px)}}
 @keyframes intro-clear{0%,70%{opacity:1}100%{opacity:0}}
+
+/* Costumes attach to the existing Pip silhouette. */
+.flight-props{display:none}
+#pageFlight[data-theme="manor"] .costume-manor,
+#pageFlight[data-theme="dragon"] .costume-dragon,
+#pageFlight[data-theme="archery"] .costume-archery,
+#pageFlight[data-theme="bowling"] .costume-bowling,
+#pageFlight[data-theme="station"] .costume-station,
+#pageFlight[data-theme="skyfall"] .costume-skyfall,
+#pageFlight[data-theme="nightfall"] .costume-nightfall,
+#pageFlight[data-theme="scores"] .costume-scores,
+#pageFlight[data-theme="dskp"] .costume-books,
+#pageFlight[data-theme="references"] .costume-books{display:inline}
+#pageFlight:is([data-theme="manor"],[data-theme="dragon"],[data-theme="station"],[data-theme="skyfall"]) .flight-owl{--bird-cap:0}
+#pageFlight[data-theme][data-intro-flight] .flight-props{display:none}
+.flight-dragon,.flight-pins{transform-box:fill-box;transform-origin:center}
+.flight-strike{opacity:0}
+[data-phase="covered"] .flight-dragon{animation:flight-dragon-grab .48s ease-out both}
+[data-phase="leave"] .flight-dragon{transform:translate(-35px,-34px)}
+[data-phase="covered"] .flight-arrow{animation:flight-arrow-hit .36s .08s ease-in both}
+[data-phase="covered"] .flight-ball{animation:flight-bowl .28s .11s ease-in both}
+[data-phase="covered"] .flight-pins{animation:flight-pins-fall .18s .34s ease-out both}
+[data-phase="covered"] .flight-strike{animation:flight-strike-flash .2s .32s ease-out both;transform-origin:center;transform-box:fill-box}
+[data-phase="leave"] .flight-arrow{transform:translateX(50px)}
+[data-phase="leave"] .flight-ball{transform:translate(91px,-8px);opacity:0}
+[data-phase="leave"] .flight-pins{transform:translate(14px,-12px) rotate(64deg);opacity:0}
+[data-phase="cover"] .flight-jet{animation:flight-jet-rise .35s ease-out both}
+@keyframes flight-dragon-grab{from{transform:translate(75px,-75px) rotate(12deg)}55%{transform:translate(-13px,2px)}to{transform:translate(-35px,-34px)}}
+@keyframes flight-arrow-hit{to{transform:translateX(50px)}}
+@keyframes flight-bowl{to{transform:translate(91px,-8px);opacity:.65}}
+@keyframes flight-pins-fall{to{transform:translate(14px,-12px) rotate(64deg);opacity:0}}
+@keyframes flight-strike-flash{0%{opacity:0;transform:scale(.2)}60%{opacity:1;transform:scale(1.3)}100%{opacity:1}}
+@keyframes flight-jet-rise{from{transform:translate(-70px,40px)}to{transform:none}}
+#pageFlight[data-theme="dragon"][data-phase="covered"] :is(.flight-owl > svg > use,.flight-royal){animation:flight-pip-lift .48s ease-out both}
+#pageFlight[data-theme="dragon"][data-phase="leave"] :is(.flight-owl > svg > use,.flight-royal){transform:translate(-7px,-21px)}
+@keyframes flight-pip-lift{0%,55%{transform:none}100%{transform:translate(-7px,-21px)}}
