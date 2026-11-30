@@ -66,7 +66,7 @@ export const courts = [
   },
 ];
 export const modes = [
-  { name: 'Learning Rally', pace: 0.93, window: 1.2, precision: 0.63, ai: 0.91 },
+  { name: 'Learning Rally', pace: 0.93, window: 1.52, precision: 0.63, ai: 0.91, gentle: true },
   { name: 'Arcade Rally', pace: 1.12, window: 0.88, precision: 1, ai: 1 },
   { name: 'Championship', pace: 1.23, window: 0.66, precision: 1.3, ai: 1.13 },
 ];

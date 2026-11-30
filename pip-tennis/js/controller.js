@@ -1,5 +1,5 @@
 import { makePeer, PROTOCOL, sessionPattern, freshToken } from '../../pip-archery/js/link.js?tennis=1';
-import { SwingDetector, orientation, relativeAim } from './motion.js';
+import { SwingDetector, orientation, relativeAim } from './motion.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const parameters = new URLSearchParams(location.search);
@@ -27,8 +27,15 @@ let pose = null,
   aim = 0,
   lastAim = -Infinity,
   lastShot = -Infinity,
-  stage = 'menu';
+  stage = 'menu',
+  gentle = false,
+  zoneCount = 0,
+  zone = 0,
+  aimPreference = null,
+  cued = false;
 const screenAngle = () => ((screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI) / 180;
+const buttonsAim = () => motion && (aimPreference ?? (gentle ? 'buttons' : 'tilt')) === 'buttons';
+$('vibration-option').hidden = typeof navigator.vibrate !== 'function';
 
 function status(text) {
   $('connection').textContent = text;
@@ -159,8 +166,27 @@ function receive(msg) {
     $('latency').textContent = Math.round(rtt) + ' ms';
   }
   if (msg.type === 'tennis-state') {
+    const previousStage = stage;
+    const previousCount = zoneCount;
+    const usedButtons = buttonsAim();
     stage = msg.value?.stage || 'menu';
+    gentle = msg.value?.gentle === true;
+    zoneCount = [3, 4].includes(msg.value?.zoneCount) ? msg.value.zoneCount : 0;
+    if (stage !== previousStage) {
+      detector.reset();
+      if (stage === 'incoming') cued = false;
+    }
+    if (buttonsAim() !== usedButtons || zoneCount !== previousCount) {
+      zone = nearestZone();
+      updateAimControls();
+    } else if (buttonsAim() && (previousStage === 'paused' || previousStage === 'menu')) {
+      showZone();
+    }
     const ready = msg.value?.ready === true;
+    if (ready && !cued && armed && motion && !$('practice').open && $('vibration').checked) {
+      navigator.vibrate?.(35);
+      cued = true;
+    }
     $('match-state').classList.toggle('ready', ready);
     $('match-state').textContent = ready
       ? 'Strike now'
@@ -171,7 +197,6 @@ function receive(msg) {
           paused: 'Game paused',
           menu: 'Ready for the next match',
         }[stage] || 'Ready for the next match';
-    if (stage === 'paused' || stage === 'menu') detector.reset();
   }
   if (msg.type === 'tennis-swing' && msg.value?.accepted === false && stage === 'incoming') {
     $('last-shot').textContent = 'Swing when Strike now appears.';
@@ -220,14 +245,47 @@ if (fromRoom && fromKey) {
   else window.addEventListener('load', () => start(fromRoom, fromKey), { once: true });
 }
 
-function indicator(value) {
+function indicator(value, immediate = false) {
   aim = value;
   $('pointer').style.left = 50 + aim * 48 + '%';
   const now = performance.now();
-  if (now - lastAim < 32 || (channel?.dataChannel?.bufferedAmount || 0) > 16000) return;
+  if (!immediate && (now - lastAim < 32 || (channel?.dataChannel?.bufferedAmount || 0) > 16000)) return;
   lastAim = now;
   send('aim', { x: (aim + 1) / 2, y: 0.5 });
 }
+function showZone() {
+  $('aim-zone').value = zoneCount ? 'Zone ' + (zone + 1) + ' of ' + zoneCount : 'Choose a court';
+  $('zone-left').disabled = !zoneCount || zone === 0;
+  $('zone-right').disabled = !zoneCount || zone === zoneCount - 1;
+  if (zoneCount) indicator(((zone + 0.5) * 2) / zoneCount - 1, true);
+}
+function nearestZone() {
+  return Math.max(0, Math.ceil(((aim + 1) * zoneCount) / 2) - 1);
+}
+function updateAimControls() {
+  const buttons = buttonsAim();
+  $('aim-method').value = buttons ? 'buttons' : 'tilt';
+  $('locked-aim').hidden = !buttons;
+  $('recenter').hidden = buttons;
+  if (buttons) showZone();
+}
+$('zone-left').onclick = () => {
+  zone--;
+  showZone();
+};
+$('zone-right').onclick = () => {
+  zone++;
+  showZone();
+};
+$('aim-method').onchange = () => {
+  aimPreference = $('aim-method').value;
+  if (!buttonsAim()) resetAim();
+  else {
+    zone = nearestZone();
+    detector.reset();
+  }
+  updateAimControls();
+};
 function disarm(text) {
   armed = false;
   detector.reset();
@@ -278,12 +336,13 @@ $('arm').onclick = async () => {
 function sample(e, nextPose, at) {
   lastSample = at;
   if (!armed || !motion || document.hidden || state !== 'connected') return;
-  if ((stage === 'menu' || stage === 'paused') && !$('practice').open) return;
+  if (stage !== 'incoming' && !$('practice').open) return;
   detector.feed({
     time: at,
     aim,
     screen: screenAngle(),
     sensitivity: Number($('sensitivity').value),
+    gentle,
     orientation: nextPose,
     event: e,
   });
@@ -307,7 +366,7 @@ function onOrientation(e) {
   pose = current;
   const now = performance.now();
   if (!zero) zero = pose.slice();
-  if (armed && motion && !detector.candidate && now - lastShot > 285) {
+  if (armed && motion && !buttonsAim() && !detector.candidate && now - lastShot > 285) {
     const wanted = relativeAim(pose, zero, screenAngle());
     indicator(aim * 0.64 + wanted * 0.36);
   }
@@ -325,7 +384,6 @@ function sendSwing(shot) {
   } else {
     $('last-shot').textContent = 'Wait for the incoming ball.';
   }
-  if ($('vibration').checked) navigator.vibrate?.(25);
 }
 function resetAim() {
   zero = pose?.slice() || null;
@@ -334,7 +392,7 @@ function resetAim() {
   lastAim = -Infinity;
   indicator(0);
   send('recenter');
-  if (motion)
+  if (motion && !buttonsAim())
     $('sensor').textContent = armed
       ? 'Aim calibrated. Motion armed.'
       : 'Aim centered. Arm motion when ready.';
@@ -352,7 +410,8 @@ function selectMotion(value) {
   $('touch-controls').hidden = value;
   $('motion-tab').setAttribute('aria-pressed', value);
   $('touch-tab').setAttribute('aria-pressed', !value);
-  resetAim();
+  if (!buttonsAim()) resetAim();
+  updateAimControls();
 }
 $('motion-tab').onclick = () => selectMotion(true);
 $('touch-tab').onclick = () => selectMotion(false);
@@ -383,4 +442,6 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('blur', () => {
   if (armed) disarm('Motion paused. Arm again to resume.');
 });
-screen.orientation?.addEventListener('change', resetAim);
+screen.orientation?.addEventListener('change', () => {
+  if (!buttonsAim()) resetAim();
+});

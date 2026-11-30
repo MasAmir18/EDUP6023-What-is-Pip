@@ -29,7 +29,7 @@ export class SwingDetector {
     this.lastPose = null;
     this.lastTime = null;
   }
-  feed({ time, aim, screen = 0, sensitivity = 1, orientation: pose, event }) {
+  feed({ time, aim, screen = 0, sensitivity = 1, gentle = false, orientation: pose, event }) {
     const dt = clamp((time - (this.lastTime ?? time - 16)) / 1000, 0.008, 0.085);
     this.lastTime = time;
     let [x, y, z] = fields(event?.acceleration, ['x', 'y', 'z']);
@@ -59,7 +59,8 @@ export class SwingDetector {
     const vertical = x * Math.sin(screen) + y * Math.cos(screen) + gy * 0.8;
     const strength = Math.max(Math.hypot(x, y, z) * 0.64, Math.hypot(gx, gy, gz) * 0.94);
     if (time < this.cooldown) return;
-    const gate = 1.18 / Math.max(0.4, sensitivity);
+    const standardGate = 1.18 / Math.max(0.4, sensitivity);
+    const gate = gentle ? standardGate * 0.64 : standardGate;
     if (!this.candidate && strength >= gate) {
       this.candidate = { aim, time, peak: strength, x: sideways, y: vertical, spin: gz, count: 1 };
       return;
@@ -71,7 +72,7 @@ export class SwingDetector {
     }
     if (strength > gate * 0.53) c.count++;
     const age = time - c.time;
-    if (age >= 42 && (strength < gate * 0.78 || age >= 116)) {
+    if (age >= (gentle ? 32 : 42) && (strength < gate * 0.78 || age >= 116)) {
       this.candidate = null;
       if (c.count < 2) return;
       this.cooldown = time + 285;
@@ -85,7 +86,7 @@ export class SwingDetector {
             : 'forehand';
       this.listener({
         x: c.aim,
-        power: clamp(0.26 + (c.peak - gate) * 0.16, 0.26, 1),
+        power: clamp(0.26 + (c.peak - standardGate) * 0.16, 0.26, 1),
         stroke,
         spin: clamp(c.spin * 0.26, -1, 1),
         age,

@@ -1,8 +1,8 @@
 import { questions, shuffle, drawClue } from '../../pip-archery/js/levels.js?v=5';
 import { Audio } from '../../pip-archery/js/audio.js';
 import { HostLink } from '../../pip-archery/js/link.js?tennis=1';
-import { balls, courts, modes, rackets, trails } from './courts.js';
-import { Rally, WIDTH, clamp } from './rally.js';
+import { balls, courts, modes, rackets, trails } from './courts.js?v=2';
+import { Rally, WIDTH, clamp } from './rally.js?v=2';
 import { CourtView } from './scene.js';
 import { submitScore } from './scoreboard.js';
 
@@ -74,7 +74,7 @@ let labels = [],
 const host = new HostLink(
   pairState,
   pairedInput,
-  new URL('../controller.html?v=1', import.meta.url),
+  new URL('../controller.html?v=2', import.meta.url),
   false,
   true,
 );
@@ -109,6 +109,7 @@ modeSelect.value = settings.mode;
 modeSelect.onchange = () => {
   settings.mode = Number(modeSelect.value);
   save('-settings', settings);
+  sendState();
 };
 byId('quick-play').onclick = () => play(0);
 byId('replay').onclick = () => play(courtIndex);
@@ -656,10 +657,12 @@ function sendState() {
   if (host.state !== 'connected') return;
   const stage = playable() ? rally.phase : rally ? 'paused' : 'menu';
   const ready = stage === 'incoming' && !!rally.hitWindow && !rally.pending;
-  const signature = stage + String(ready);
+  const gentle = modes[rally ? modeIndex : settings.mode]?.gentle === true;
+  const zoneCount = rally?.court.zones ?? 0;
+  const signature = [stage, ready, gentle, zoneCount].join(':');
   if (signature === stateSent) return;
   stateSent = signature;
-  host.event('tennis-state', { stage, ready });
+  host.event('tennis-state', { stage, ready, gentle, zoneCount });
 }
 function pairedInput(type, data) {
   if (type === 'aim') {

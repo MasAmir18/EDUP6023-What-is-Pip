@@ -110,3 +110,39 @@ test('power changes bounce depth with the same horizontal aim', () => {
   };
   assert.ok(contact(0.95) < contact(0.28) - 1);
 });
+
+test('Learning Rally shows a longer timing cue and buffers a gentle swing before the cue', () => {
+  function timingTrial(mode) {
+    const r = new Rally(
+      courts[0],
+      mode,
+      { speed: 0.95, assist: true },
+      () => {},
+      () => 0.5,
+    );
+    until(r, () => r.hitWindow);
+    const opensAt = r.time;
+    until(r, () => !r.hitWindow);
+    return { opensAt, length: r.time - opensAt };
+  }
+  const beginner = timingTrial(modes[0]);
+  const arcade = timingTrial(modes[1]);
+  assert.ok(beginner.length > arcade.length + 0.15);
+
+  const events = [];
+  const r = new Rally(
+    courts[0],
+    modes[0],
+    { speed: 0.95, assist: true },
+    (t, d) => events.push([t, d]),
+    () => 0.5,
+  );
+  until(r, () => r.time >= beginner.opensAt - 0.65 && r.phase === 'incoming');
+  assert.equal(r.hitWindow, false);
+  assert.equal(r.swing({ ...shot(-2 / 3, 0.26), latency: 0.04 }), true);
+  assert.equal(events.filter(([event]) => event === 'answer').length, 0);
+  until(r, () => events.some(([event]) => event === 'answer'));
+  const [, bounce] = events.find(([event]) => event === 'answer');
+  assert.equal(bounce.index, 0);
+  assert.equal(bounce.index, targetZone(bounce.x, bounce.z, 3));
+});

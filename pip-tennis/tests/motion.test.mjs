@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { orientation, relativeAim, SwingDetector } from '../js/motion.js';
 
-function simulate(events) {
+function simulate(events, gentle = false) {
   const shots = [];
   const detector = new SwingDetector((shot) => shots.push(shot));
   let time = 0;
   for (const [x, y, aim, dt = 16] of events) {
     time += dt;
-    detector.feed({ time, aim, event: { acceleration: { x, y, z: 0 } } });
+    detector.feed({ time, aim, gentle, event: { acceleration: { x, y, z: 0 } } });
   }
   return shots;
 }
@@ -49,6 +49,21 @@ test('a swing suppresses duplicates and recovers without another arm tap', () =>
   assert.equal(shots.length, 2);
   assert.equal(shots[0].stroke, 'forehand');
   assert.equal(shots[1].stroke, 'backhand');
+});
+
+test('Learning Rally accepts a short, gentle flick and preserves its starting aim', () => {
+  const flick = [
+    [1.3, 0, -2 / 3],
+    [1.5, 0, 2 / 3],
+    [0, 0, 2 / 3],
+    [0, 0, 2 / 3],
+  ];
+  assert.equal(simulate(flick).length, 0);
+  const [shot] = simulate(flick, true);
+  assert.equal(shot.x, -2 / 3);
+  assert.equal(shot.power, 0.26);
+  assert.equal(shot.stroke, 'forehand');
+  assert.equal(simulate([flick[0], ...flick.slice(2)], true).length, 0);
 });
 
 test('aim calibrates across heading wrap and works without a compass', () => {

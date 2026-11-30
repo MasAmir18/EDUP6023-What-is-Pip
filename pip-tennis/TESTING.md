@@ -7,6 +7,7 @@
 - A Chromium WebGL 2 run with software rendering loaded the 3D court and observed play through the first serve.
 - A local PeerJS server and two native WebRTC test processes exercised the game's real host and controller modules. The controller received match timing, sent aim updates and two synthetic sensor swings from one arming action, and the host graded both returns. The separate Chromium-to-Chromium attempt on the managed network did not complete its ICE connection.
 - The existing shared pairing protocol test still passed for authentication, duplicate rejection, and Archery controls. Bowling’s existing unit tests were included in regression checks.
+- Learning Rally regression tests verify that a short, gentle flick keeps its starting aim, the green cue lasts longer, and an early swing can wait for the ball. A local native WebRTC run checked that Left and Right stay locked through simulated phone turns, both gentle returns land in their selected zones, and the enabled vibration fires once per return.
 
 ## Still to verify on classroom devices
 

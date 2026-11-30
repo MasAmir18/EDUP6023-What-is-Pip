@@ -97,7 +97,7 @@ export class Rally {
       this.ball &&
       this.phase === 'incoming' &&
       Math.abs(z - this.pip.z) < this.contactReach &&
-      this.ball.y > 0.16 &&
+      (this.mode.gentle || this.ball.y > 0.16) &&
       this.ball.y < 3.5
     );
   }
@@ -171,7 +171,8 @@ export class Rally {
       this.pip.x = approach(this.pip.x, wanted, dt * 8.5);
       this.ai.x = approach(this.ai.x, 0, dt * 2.7);
       this.ai.z = approach(this.ai.z, -8.8, dt * 2.7);
-      if (this.pending && this.time - this.pending.t > 0.42 + (this.settings.assist ? 0.13 : 0)) {
+      const buffer = (this.mode.gentle ? 0.72 : 0.42) + (this.settings.assist ? 0.13 : 0);
+      if (this.pending && this.time - this.pending.t > buffer) {
         this.pending = null;
         this.listener('timing', { label: 'Early' });
       }
@@ -186,7 +187,8 @@ export class Rally {
         this.contact(this.pending);
         return;
       }
-      if (b.z > this.pip.z + 2.05 || b.bounces > 1) {
+      const missReach = this.mode.gentle ? Math.max(2.05, this.contactReach + 0.25) : 2.05;
+      if (b.z > this.pip.z + missReach || b.bounces > 1) {
         this.miss('Missed return');
         return;
       }

@@ -231,3 +231,19 @@ meter {
 .vibrate input {
   accent-color: var(--lime);
 }
+.aim-method,
+.locked-aim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.locked-aim output {
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.86rem;
+}
+.locked-aim button {
+  flex-shrink: 0;
+  padding-inline: 0.7rem;
+}
