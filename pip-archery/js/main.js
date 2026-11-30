@@ -1,6 +1,6 @@
 import { World } from './world.js?v=4';
 import { drawClue, levels, questions } from './levels.js?v=4';
-import { HostLink } from './link.js?v=4';
+import { HostLink } from './link.js?v=phone-required';
 import { Audio } from './audio.js?v=4';
 import { scoreboardURL } from './network-config.js?v=4';
 
@@ -86,9 +86,7 @@ const host = new HostLink(
       ? 'Phone paired'
       : reconnecting
         ? 'Phone reconnecting'
-        : world?.software
-          ? 'Compatibility graphics · Mouse & keyboard ready'
-          : 'Mouse & keyboard ready';
+        : 'Phone required';
     if (modal === 'pair') renderPair(message);
   },
   (action, point) => {
@@ -112,14 +110,10 @@ const host = new HostLink(
       }
     }
     if (action === 'cancel' && drawFrom === 'phone') cancelDraw();
-    if (action === 'lost' && phase === 'play' && usingPhone) {
+    if (action === 'disconnect' || action === 'lost') {
       usingPhone = false;
       cancelDraw();
-      open('pair', 'Phone connection lost. Reconnecting…');
-    }
-    if (action === 'disconnect') {
-      usingPhone = false;
-      if (drawFrom === 'phone') cancelDraw();
+      if (phase === 'play') open('pair');
     }
   },
 );
@@ -127,7 +121,7 @@ addEventListener('pagehide', () => host.reset(false));
 try {
   world = new World($('scene'));
   world.quality(settings.quality);
-  if (world.software) $('input-status').textContent = 'Compatibility graphics · Mouse & keyboard ready';
+
   world.load(levels[0], 0);
 } catch (error) {
   console.error(error);
@@ -214,7 +208,7 @@ function open(name, message) {
   else if (name === 'results') renderResults();
   else if (name === 'help') {
     body.innerHTML =
-      '<p>Study the picture and complete the sentence by shooting the target with the matching word.</p><ol><li>Aim with your mouse, drag on the range, or connect a phone and calibrate it.</li><li>Hold the pointer, Space, or the phone’s Draw button. Release to send the arrow.</li><li>If you miss, aim again. After a hit, read Pip’s explanation and continue.</li></ol><p>Use arrow keys to aim, or turn on the keyboard target buttons in Settings. Press R to centre the aim and Escape to pause. Every course is open for assessment.</p>';
+      '<p>Connect your phone before starting a course.</p><p>Study the picture and complete the sentence by shooting the target with the matching word.</p><ol><li>Aim with your mouse, drag on the range, or connect a phone and calibrate it.</li><li>Hold the pointer, Space, or the phone’s Draw button. Release to send the arrow.</li><li>If you miss, aim again. After a hit, read Pip’s explanation and continue.</li></ol><p>Use arrow keys to aim, or turn on the keyboard target buttons in Settings. Press R to centre the aim and Escape to pause. Every course is open for assessment.</p>';
   } else if (name === 'pause') {
     body.innerHTML =
       '<p>Your progress in this course is saved while this screen is open.</p><div class="dialog-actions"><button class="gold" id="resume">Resume course</button><button class="glass" id="restart">Restart course</button><button class="glass" id="back-menu">Main menu</button></div>';
@@ -226,6 +220,10 @@ function open(name, message) {
   if (!dialog.open) dialog.showModal();
 }
 function close() {
+  if (phase === 'play' && host.state !== 'connected') {
+    open('pair');
+    return;
+  }
   if (dialog.open) dialog.close();
   const was = modal;
   modal = '';
@@ -256,9 +254,14 @@ function renderPair(message) {
       ready: 'Scan the QR code with your phone camera.',
       connected: 'Phone paired. Enable motion and calibrate, or aim by touch.',
       reconnecting: 'Phone connection lost. Reconnecting…',
-      error: 'The pairing service is unavailable. Try again or use desktop controls.',
+      error: 'The pairing service is unavailable. Try again.',
     }[state] ??
       'Starting secure pairing…');
+  if (state !== 'connected') {
+    const prompt = document.createElement('p');
+    prompt.textContent = 'Please connect your phone.';
+    body.append(prompt);
+  }
   body.append(detail);
   if (host.url && state !== 'connected') {
     const pairing = document.createElement('div');
@@ -288,18 +291,19 @@ function renderPair(message) {
   }
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  const desktop = document.createElement('button');
-  desktop.className = 'glass';
-  desktop.textContent = state === 'connected' ? 'Back to game' : 'Use desktop controls';
-  desktop.onclick = () => {
-    if (state !== 'connected') {
-      usingPhone = false;
-      host.reset();
-    }
-    close();
-  };
-  actions.append(desktop);
-  if (['error', 'reconnecting', 'connected'].includes(state)) {
+  if (state === 'connected' || phase === 'play') {
+    const proceed = document.createElement('button');
+    proceed.className = 'glass';
+    proceed.textContent =
+      state === 'connected'
+        ? phase === 'menu'
+          ? 'Start selected course'
+          : 'Back to game'
+        : 'Main menu';
+    proceed.onclick = state !== 'connected' ? menu : phase === 'menu' ? start : close;
+    actions.append(proceed);
+  }
+  if (['idle', 'error', 'reconnecting', 'connected'].includes(state)) {
     const reset = document.createElement('button');
     reset.className = 'glass';
     reset.textContent = state === 'connected' ? 'Disconnect phone' : 'Generate a new code';
@@ -381,6 +385,10 @@ function menu() {
   courseButtons();
 }
 function start() {
+  if (host.state !== 'connected') {
+    open('pair');
+    return;
+  }
   if (!world) return;
   audio.start();
   if (dialog.open) dialog.close();
@@ -483,7 +491,7 @@ function showNotice(title, detail, action, miss = false) {
   }
 }
 function startDraw(source) {
-  if (phase !== 'play' || paused || locked || arrow || drawFrom) return;
+  if (host.state !== 'connected' || phase !== 'play' || paused || locked || arrow || drawFrom) return;
   hideNotice();
   drawFrom = source;
   drawAt = time();
@@ -498,7 +506,7 @@ function finishDraw(source) {
   if (drawFrom !== source) return;
   const tension = clamp((time() - drawAt) / 850, 0, 1);
   cancelDraw();
-  if (paused || phase !== 'play' || locked || arrow) return;
+  if (host.state !== 'connected' || paused || phase !== 'play' || locked || arrow) return;
   if (chosen >= 0 && !usingPhone) {
     const p = world.targetPoint(world.targets[chosen]);
     aims.x = p.x / innerWidth;
@@ -596,7 +604,10 @@ function finish() {
     }).catch(() => {});
   }
   if (window.parent !== window) {
-    window.parent.postMessage({ type: 'pip-score', game: 'archery', score: correct, max: queue.length }, location.origin);
+    window.parent.postMessage(
+      { type: 'pip-score', game: 'archery', score: correct, max: queue.length },
+      location.origin,
+    );
   }
   phase = 'results';
   reaction = { correct: true, age: 0 };

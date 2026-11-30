@@ -1,6 +1,6 @@
 import { createFrame, recordRoll } from './frame.js?v=5';
 import { closestSpot, releaseSpots } from './placement.js?v=5';
-import { HostLink } from '../../pip-archery/js/link.js?bowling=4';
+import { HostLink } from '../../pip-archery/js/link.js?bowling=phone-required';
 import { mountTutorial, reviewSteps } from './tutorial.js?v=5';
 import { drawClue, questions } from '../../pip-archery/js/levels.js?v=5';
 import { Audio } from '../../pip-archery/js/audio.js?v=5';
@@ -94,9 +94,12 @@ const host = new HostLink(
         : 'Connect phone';
     $('menu-phone').textContent = caption;
     $('game-phone').textContent = caption;
-    $('input-status').textContent = linked ? 'Phone paired' : 'Mouse & keyboard ready';
+    $('input-status').textContent = linked ? 'Phone paired' : 'Phone required';
     if (modal === 'pair') pairing(message);
-    if (linked) syncPhone(true);
+    if (linked) {
+      wantsPhone = true;
+      syncPhone(true);
+    }
   },
   (action, payload) => {
     if (action === 'aim') {
@@ -136,16 +139,11 @@ const host = new HostLink(
       host.event('bowling-release', { draw, accepted: Boolean(accepted), stage: phoneStage() });
     }
     if (action === 'cancel' && source === 'phone') cancel();
-    if (action === 'disconnect') {
-      wantsPhone = false;
-      usingPhone = false;
-      if (source === 'phone') cancel();
-    }
-    if (action === 'lost' && usingPhone) {
+    if (action === 'disconnect' || action === 'lost') {
+      if (action === 'disconnect') wantsPhone = false;
       usingPhone = false;
       cancel();
-      if (!['menu', 'results', 'celebrate'].includes(phase))
-        open('pair', 'Phone connection lost. The game is paused while it reconnects.');
+      if (!['menu', 'results', 'celebrate'].includes(phase)) open('pair');
     }
   },
   new URL('../controller.html?v=5', import.meta.url),
@@ -238,6 +236,10 @@ function pause(value) {
   }
 }
 function close() {
+  if (!['menu', 'results', 'celebrate'].includes(phase) && host.state !== 'connected') {
+    open('pair');
+    return;
+  }
   if (dialog.open) dialog.close();
   const previous = modal;
   modal = '';
@@ -258,7 +260,7 @@ function open(name, message) {
   }
   if (name === 'help') {
     body.innerHTML =
-      '<div id="help-tutorial"></div><p>Study the clue above the lanes. Bowl into the lane labelled with the preposition that fits. The next question appears automatically.</p><ol><li><b>Mouse or touch:</b> Move left or right to aim. Hold to build power, then release to bowl.</li><li><b>Keyboard:</b> Aim with A/D or the arrow keys. Hold and release Space. R centres aim and Escape pauses.</li><li><b>Phone:</b> Pair the phone and choose a lane with its arrows. Tap Enable motion, wait for Motion release ready, then hold BOWL and swing. Use touch is available without sensors.</li></ol><p>Choose a release spot before holding BOWL. Each question allows two rolls on the same rack unless you strike. A strike in the correct lane earns 50 bonus points, and a spare earns 25.</p>';
+      '<div id="help-tutorial"></div><p>Connect your phone before starting a venue.</p><p>Study the clue above the lanes. Bowl into the lane labelled with the preposition that fits. The next question appears automatically.</p><ol><li><b>Mouse or touch:</b> Move left or right to aim. Hold to build power, then release to bowl.</li><li><b>Keyboard:</b> Aim with A/D or the arrow keys. Hold and release Space. R centres aim and Escape pauses.</li><li><b>Phone:</b> Pair the phone and choose a lane with its arrows. Tap Enable motion, wait for Motion release ready, then hold BOWL and swing. Use touch is available without sensors.</li></ol><p>Choose a release spot before holding BOWL. Each question allows two rolls on the same rack unless you strike. A strike in the correct lane earns 50 bonus points, and a spare earns 25.</p>';
   }
   if (name === 'help') reviewSteps(mountTutorial($('help-tutorial')));
   if (name === 'pause') {
@@ -287,9 +289,14 @@ function pairing(message) {
       starting: 'Contacting the pairing service…',
       reconnecting: 'Phone disconnected. Waiting for it to reconnect…',
       ready: 'Scan on your phone. Enable motion and calibrate, or use touch aiming.',
-      error: 'Pairing service unavailable. Generate a new code or use desktop controls.',
+      error: 'Pairing service unavailable. Generate a new code.',
     }[host.state] ??
       'Preparing a session…');
+  if (host.state !== 'connected') {
+    const prompt = document.createElement('p');
+    prompt.textContent = 'Please connect your phone.';
+    body.append(prompt);
+  }
   body.append(p);
   if (host.url && host.state !== 'connected') {
     if (globalThis.qrcode) {
@@ -318,31 +325,18 @@ function pairing(message) {
   }
   const buttons = document.createElement('div');
   buttons.className = 'dialog-actions';
-  const go = button(
-    host.state === 'connected'
-      ? phase === 'menu'
-        ? 'Start selected venue'
-        : 'Resume bowling'
-      : 'Use desktop controls',
-    'primary',
-    () => {
-      if (host.state === 'connected') {
-        wantsPhone = true;
-        usingPhone = true;
-        if (phase === 'menu') {
-          start();
-          return;
-        }
-      } else {
-        host.reset();
-        wantsPhone = false;
-        usingPhone = false;
-      }
-      close();
-    },
-  );
-  buttons.append(go);
-  if (['connected', 'error', 'reconnecting'].includes(host.state)) {
+  if (host.state === 'connected') {
+    buttons.append(
+      button(phase === 'menu' ? 'Start selected venue' : 'Resume bowling', 'primary', () => {
+        wantsPhone = usingPhone = true;
+        if (phase === 'menu') start();
+        else close();
+      }),
+    );
+  } else if (!['menu', 'results', 'celebrate'].includes(phase)) {
+    buttons.append(button('Main menu', 'quiet', menu));
+  }
+  if (['idle', 'connected', 'error', 'reconnecting'].includes(host.state)) {
     const linked = host.state === 'connected';
     buttons.append(
       button(linked ? 'Disconnect phone' : 'Generate new code', 'quiet', () => {
@@ -455,6 +449,10 @@ function menu() {
   renderVenues();
 }
 function start() {
+  if (host.state !== 'connected') {
+    open('pair');
+    return;
+  }
   cancel();
   if (dialog.open) dialog.close();
   modal = '';
@@ -551,7 +549,7 @@ function hud() {
   $('accuracy').textContent = answers ? Math.round((stats.correct / answers) * 100) + '%' : '—';
 }
 function begin(which, lane = null, spot = null) {
-  if (paused || phase !== 'ready' || source) return;
+  if (host.state !== 'connected' || paused || phase !== 'ready' || source) return;
   source = which;
   shotLane = lane;
   shotSpot = spot;
@@ -569,7 +567,7 @@ function cancel() {
   $('power').value = 0;
 }
 function roll(which, shot) {
-  if (source !== which) return;
+  if (host.state !== 'connected' || source !== which) return;
   const power = shot?.power ?? clamp((performance.now() - chargedAt) / 930, 0.14, 1),
     spin = shot?.spin ?? desktopSpin;
   const locked = shotLane;
@@ -713,7 +711,10 @@ function finish() {
     }).catch(() => {});
   }
   if (window.parent !== window) {
-    window.parent.postMessage({ type: 'pip-score', game: 'bowling', score: stats.correct, max: stats.bonus ? 5 : 4 }, location.origin);
+    window.parent.postMessage(
+      { type: 'pip-score', game: 'bowling', score: stats.correct, max: stats.bonus ? 5 : 4 },
+      location.origin,
+    );
   }
   $('feedback').hidden = true;
   phase = selected === 4 ? 'celebrate' : 'results';

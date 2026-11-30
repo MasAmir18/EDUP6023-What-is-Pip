@@ -32,7 +32,7 @@ export class HostLink {
     if (!globalThis.Peer) {
       this.signal(
         'error',
-        'PeerJS is unavailable. Check your internet connection or play with desktop controls.',
+        'PeerJS is unavailable. Check your internet connection.',
       );
       return;
     }
@@ -47,7 +47,7 @@ export class HostLink {
     this.startTimer = setTimeout(() => {
       if (this.epoch === generation && this.state === 'starting') {
         this.reset(false);
-        this.signal('error', 'The pairing service timed out. Try again or use desktop controls.');
+        this.signal('error', 'The pairing service timed out. Try again.');
       }
     }, 10500);
     this.peer.on('open', (peerId) => {
@@ -79,7 +79,7 @@ export class HostLink {
       if (generation !== this.epoch || this.active) return;
       if (error.type === 'peer-unavailable') return;
       clearTimeout(this.startTimer);
-      this.signal('error', 'Pairing service interrupted. Try again or use desktop controls.');
+      this.signal('error', 'Pairing service interrupted. Try again.');
     });
   }
   accept(conn) {
