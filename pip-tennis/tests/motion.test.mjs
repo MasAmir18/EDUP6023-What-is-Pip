@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { orientation, relativeAim, SwingDetector } from '../js/motion.js';
+
+function simulate(events) {
+  const shots = [];
+  const detector = new SwingDetector((shot) => shots.push(shot));
+  let time = 0;
+  for (const [x, y, aim, dt = 16] of events) {
+    time += dt;
+    detector.feed({ time, aim, event: { acceleration: { x, y, z: 0 } } });
+  }
+  return shots;
+}
+const gesture = (x, y, aim) => [
+  [x * 0.75, y * 0.75, aim],
+  [x, y, -aim],
+  [x * 0.9, y * 0.9, -aim],
+  [0, 0, -aim],
+];
+
+test('isolated spikes are ignored, real gestures use the starting aim and measured strength', () => {
+  assert.equal(
+    simulate([
+      [12, 0, 0.5],
+      [0, 0, 0.45],
+      [0, 0, -0.4],
+      [0, 0, 0.6],
+    ]).length,
+    0,
+  );
+  const weak = simulate(gesture(3.5, 0, 0.62));
+  const strong = simulate(gesture(8, 0, 0.62));
+  assert.equal(weak[0].x, 0.62);
+  assert.equal(strong[0].stroke, 'forehand');
+  assert.ok(strong[0].power > weak[0].power);
+  assert.equal(simulate(gesture(-7, 0, 0))[0].stroke, 'backhand');
+  assert.equal(simulate(gesture(0, 8, 0))[0].stroke, 'lob');
+  assert.equal(simulate(gesture(0, -8, 0))[0].stroke, 'smash');
+});
+
+test('a swing suppresses duplicates and recovers without another arm tap', () => {
+  const shots = simulate([
+    ...gesture(7, 0, 0.3),
+    ...gesture(-6, 0, 0.2),
+    [0, 0, 0, 340],
+    ...gesture(-6, 0, -0.5),
+  ]);
+  assert.equal(shots.length, 2);
+  assert.equal(shots[0].stroke, 'forehand');
+  assert.equal(shots[1].stroke, 'backhand');
+});
+
+test('aim calibrates across heading wrap and works without a compass', () => {
+  const base = orientation({ alpha: 359, beta: 0, gamma: 0 });
+  const near = orientation({ alpha: 1, beta: 0, gamma: 0 });
+  assert.equal(relativeAim(near, base), 0);
+  const tilted = orientation({ alpha: null, beta: 8, gamma: 41 });
+  const stable = orientation({ alpha: null, beta: 8, gamma: 4 });
+  assert.ok(relativeAim(tilted, stable) > 0.9);
+  assert.equal(relativeAim(stable, stable), 0);
+});
