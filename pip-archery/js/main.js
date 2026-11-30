@@ -196,6 +196,7 @@ function setPause(value) {
   }
 }
 function open(name, message) {
+  $('close-dialog').hidden = false;
   modal = name;
   $('dialog-title').textContent =
     name === 'results' && selected === 4 ? 'Championship results' : titles[name];
@@ -220,7 +221,7 @@ function open(name, message) {
   if (!dialog.open) dialog.showModal();
 }
 function close() {
-  if (phase === 'play' && host.state !== 'connected') {
+  if ((phase === 'play' || (phase === 'menu' && modal === 'pair')) && host.state !== 'connected') {
     open('pair');
     return;
   }
@@ -243,6 +244,8 @@ for (const button of document.querySelectorAll('[data-open]'))
 $('pause').onclick = () => open('pause');
 
 function renderPair(message) {
+  const entryBlocked = phase === 'menu' && host.state !== 'connected';
+  $('close-dialog').hidden = entryBlocked;
   const state = host.state;
   body.replaceChildren();
   const detail = document.createElement('p');
@@ -312,6 +315,13 @@ function renderPair(message) {
       if (state !== 'connected') host.start();
     };
     actions.append(reset);
+  }
+  if (entryBlocked) {
+    const exit = document.createElement('a');
+    exit.href = new URL('../../#page7', import.meta.url).href;
+    exit.target = window.parent === window ? '_self' : '_parent';
+    exit.textContent = 'Return to PIP';
+    actions.append(exit);
   }
   body.append(actions);
 }
@@ -797,3 +807,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// Present pairing before the player can enter an unpaired game menu.
+open('pair');
