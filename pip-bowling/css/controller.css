@@ -139,3 +139,64 @@ details label {
   border-top: 1px solid var(--line);
   font-size: 11px;
 }
+
+.tutorial-trigger {
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+#manual {
+  margin-bottom: 10px;
+}
+.lane-picker {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) minmax(114px, 1.45fr) minmax(64px, 1fr);
+  align-items: stretch;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.lane-picker button {
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 7px;
+  touch-action: manipulation;
+}
+.lane-selection {
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px;
+}
+.lane-selection output {
+  color: var(--aqua);
+  font-size: 12px;
+  font-weight: 800;
+}
+#lane-track {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  margin-top: 3px;
+}
+#lane-track i {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 700 12px var(--body);
+  color: #b9d7e6;
+}
+#lane-track .active {
+  background: var(--aqua);
+  color: var(--aqua-dark);
+}
+.handset .sensor-status {
+  min-height: 0;
+  margin: 6px 0 1px;
+  color: #a8c7d8;
+  font-size: 11px;
+}
+#swing-tutorial {
+  margin-bottom: 8px;
+}
+#hint {
+  margin-bottom: 7px;
+}

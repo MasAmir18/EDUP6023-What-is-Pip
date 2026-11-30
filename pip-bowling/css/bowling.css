@@ -688,3 +688,69 @@ dialog ol {
     bottom: 44px;
   }
 }
+
+.lane-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15em;
+  min-height: 1.15em;
+  margin-right: 0.42em;
+  border-radius: 3px;
+  background: #ffffff27;
+  font-size: 0.78em;
+}
+.lane-word.selected {
+  border-color: #7ceae5;
+  box-shadow: 0 0 0 2px #7ceae568;
+}
+.swing-card {
+  display: grid;
+  grid-template-columns: minmax(110px, 42%) 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 9px;
+  border: 1px solid #8bd9de5b;
+  border-radius: 13px;
+  background: #10283f;
+}
+.swing-card canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 9px;
+}
+.swing-step {
+  color: var(--aqua);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.swing-card h3 {
+  margin: 3px 0;
+  font: 800 clamp(19px, 5vw, 25px) / 1 var(--heading);
+}
+.swing-card p {
+  min-height: 0;
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #c5e3e5;
+}
+.tutorial-nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 7px;
+}
+#help-tutorial {
+  margin-top: 14px;
+}
+@media (max-width: 450px) {
+  .lane-word {
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+  .lane-number {
+    margin-right: 3px;
+  }
+}

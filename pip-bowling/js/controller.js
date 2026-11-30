@@ -1,11 +1,20 @@
-import { makePeer, PROTOCOL, freshToken, sessionPattern } from '../../pip-archery/js/link.js?bowling=1';
-import { BowlingGesture, orientationVector, relativeAim, asRadians } from './gesture.js?v=2';
+import { makePeer, PROTOCOL, freshToken, sessionPattern } from '../../pip-archery/js/link.js?bowling=2';
+import { BowlingGesture, orientationVector, relativeAim, asRadians } from './gesture.js?v=3';
+import { mountTutorial, missedStep } from './tutorial.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const client = freshToken(),
   gate = new BowlingGesture(),
   bowl = $('bowl'),
-  preview = $('aim');
+  preview = $('aim'),
+  tutorial = mountTutorial($('swing-tutorial'));
+const laneButtons = [$('lane-left'), $('lane-right')];
+const markers = [...$('lane-track').children];
+let selectedLane = 1,
+  practicing = false,
+  lesson = null,
+  replay = false;
+const freeAim = () => $('free-aim').checked;
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const status = (message) => {
   $('status').textContent = message;
@@ -36,6 +45,71 @@ let mode = 'touch',
   rotationRate = 0,
   spinRate = 0,
   gravity = null;
+function refreshControls() {
+  const held = activePointer !== null;
+  $('controls').hidden = !connected && !practicing;
+  $('manual').hidden = connected || practicing;
+  $('leave').hidden = !connected;
+  $('practice').textContent = practicing ? 'Exit practice' : 'Swing tutorial';
+  $('lane-picker').hidden = freeAim() && !practicing;
+  preview.hidden = !freeAim() || practicing;
+  laneButtons[0].disabled = held || selectedLane === 0;
+  laneButtons[1].disabled = held || selectedLane === 3;
+  $('free-aim').disabled = held || practicing;
+  $('lane-status').textContent = 'Lane ' + (selectedLane + 1) + ' of 4';
+  markers.forEach((marker, index) => marker.classList.toggle('active', index === selectedLane));
+  bowl.disabled =
+    (!connected && !practicing) ||
+    (mode === 'motion' && !neutral) ||
+    (practicing && ['lane', 'done'].includes(lesson));
+}
+function showStep(step, detail, retry = false) {
+  if (lesson === step && !retry && !replay) return;
+  lesson = step;
+  replay = retry;
+  tutorial.show(step, detail, retry);
+  refreshControls();
+}
+function swingPractice(on) {
+  stopGesture();
+  practicing = on;
+  lesson = null;
+  replay = false;
+  if (on) showStep('lane');
+  else tutorial.hide();
+  refreshControls();
+  transmit(true);
+}
+$('practice').onclick = () => swingPractice(!practicing);
+laneButtons.forEach((button, index) => {
+  button.onclick = () => {
+    if (activePointer !== null) return;
+    selectedLane = clamp(selectedLane + (index === 0 ? -1 : 1), 0, 3);
+    if (practicing && lesson === 'lane') showStep('hold');
+    refreshControls();
+    transmit(true);
+  };
+});
+$('free-aim').onchange = () => {
+  refreshControls();
+  $('hint').textContent = freeAim()
+    ? mode === 'motion'
+      ? 'Tilt to aim, then hold and swing.'
+      : 'Drag to aim, then hold and release BOWL.'
+    : mode === 'motion'
+      ? 'Choose a lane, then hold and swing.'
+      : 'Choose a lane, then hold and release BOWL.';
+  transmit(true);
+};
+function replaySwing(phase) {
+  const step = missedStep(phase);
+  const detail = {
+    back: 'Keep your thumb on BOWL while you move the phone gently back.',
+    forward: 'Try again. Move back, then swing forward before lifting your thumb.',
+    release: 'Try again. Lift your thumb while the phone is still moving forward.',
+  }[step];
+  showStep(step, detail, true);
+}
 const screenAngle = () => asRadians(window.screen.orientation?.angle ?? window.orientation ?? 0);
 function send(type, data = {}) {
   if (!connected || !connection?.open) return null;
@@ -52,7 +126,9 @@ function transmit(force = false) {
   $('aim-dot').style.left = aim * 100 + '%';
   const now = performance.now();
   if ((force || now - lastSend > 31) && (connection?.dataChannel?.bufferedAmount ?? 0) < 1100) {
-    send('aim', { x: aim, y: 0.5 + swing * 0.47 });
+    if (!practicing) {
+      send('aim', { x: aim, y: 0.5 + swing * 0.47, lane: freeAim() ? null : selectedLane });
+    }
     lastSend = now;
   }
 }
@@ -63,6 +139,7 @@ function stopGesture(report = true, shot = null) {
   swing = 0;
   gate.cancel();
   bowl.classList.remove('active');
+  refreshControls();
   $('intensity').value = 0;
   if (report && draw !== null) send(shot ? 'release' : 'cancel', shot ? { draw, ...shot } : { draw });
   transmit(true);
@@ -72,7 +149,6 @@ function lose(gen) {
   epoch++;
   connected = false;
   stopGesture(false);
-  bowl.disabled = true;
   const old = connection;
   connection = null;
   old?.close();
@@ -83,8 +159,7 @@ function lose(gen) {
   status('Connection interrupted. Reconnecting…');
   if (++retries > 7) {
     desired = false;
-    $('controls').hidden = true;
-    $('manual').hidden = false;
+    refreshControls();
     status('Pairing timed out. Scan a fresh code or use desktop controls.');
     return;
   }
@@ -119,9 +194,7 @@ function dial() {
         lastPong = Date.now();
         retries = 0;
         connected = true;
-        $('controls').hidden = false;
-        $('manual').hidden = true;
-        bowl.disabled = mode === 'motion' && !neutral;
+        refreshControls();
         $('latency').value = 'Paired';
         $('session').textContent = 'Session ' + room.slice(0, 8);
         status('Paired. Use touch or enable motion.');
@@ -135,8 +208,7 @@ function dial() {
       if (msg.type === 'reject') {
         desired = false;
         lose(gen);
-        $('manual').hidden = false;
-        $('controls').hidden = true;
+        refreshControls();
         status('The code was rejected or another phone is paired.');
       }
       if (msg.type === 'pause') stopGesture();
@@ -167,9 +239,7 @@ function reset() {
   peer = null;
   connection = null;
   setTimeout(() => old?.destroy(), 150);
-  $('controls').hidden = true;
-  $('manual').hidden = false;
-  bowl.disabled = true;
+  refreshControls();
   $('latency').value = 'Offline';
 }
 $('leave').onclick = () => {
@@ -224,7 +294,7 @@ addEventListener(
     sample = orientationVector(event.alpha, event.beta, event.gamma);
     lastSensor = performance.now();
     if (mode !== 'motion') return;
-    $('sensor').textContent = 'Motion active';
+    if (neutral) $('sensor').textContent = 'Motion release ready';
     if (!neutral) return;
     if (Math.abs(screenAngle() - neutral.angle) > 0.09) {
       stopGesture();
@@ -233,9 +303,11 @@ addEventListener(
       status('Phone orientation changed. Calibrate again.');
       return;
     }
-    const next = relativeAim(sample, neutral.sample, neutral.angle, Number($('sensitivity').value));
-    aim += (($('invert').checked ? 1 - next : next) - aim) * 0.28;
-    if (drawID !== null) {
+    if (freeAim() && !practicing) {
+      const next = relativeAim(sample, neutral.sample, neutral.angle, Number($('sensitivity').value));
+      aim += (($('invert').checked ? 1 - next : next) - aim) * 0.28;
+    }
+    if (activePointer !== null) {
       gate.update({
         tilt: tilt(sample, neutral.angle),
         accel,
@@ -251,6 +323,11 @@ addEventListener(
           : gate.phase === 'back'
             ? 'Now gently swing forward.'
             : 'Move your phone gently back.';
+      if (practicing || lesson) {
+        const step = gate.phase === 'forward' ? 'release' : gate.phase === 'back' ? 'forward' : 'back';
+        // Keep retry instructions visible until the player reaches the missed step.
+        if (!replay || step === lesson) showStep(step);
+      }
       $('intensity').value = gate.power;
     }
     transmit();
@@ -315,8 +392,14 @@ $('calibrate').onclick = () => {
   neutral = { sample, angle: screenAngle() };
   aim = 0.5;
   transmit(true);
-  bowl.disabled = !connected;
+  refreshControls();
   status('Calibrated.');
+  let practised = false;
+  try {
+    practised = localStorage.getItem('pip-bowling-swing-practice') === 'done';
+  } catch {}
+  if (connected && !practised && !practicing) swingPractice(true);
+  else if (practicing && lesson !== 'lane') showStep('hold');
   $('hint').textContent = 'Hold to bowl, move gently back and forward, then release the button.';
 };
 $('touch').onclick = () => {
@@ -324,9 +407,17 @@ $('touch').onclick = () => {
   mode = 'touch';
   neutral = null;
   $('calibrate').disabled = true;
-  bowl.disabled = !connected;
-  $('sensor').textContent = 'Touch aiming · drag left or right';
-  $('hint').textContent = 'Drag to aim, then hold and release to bowl.';
+  if (practicing && lesson !== 'lane') showStep('hold');
+  else if (!practicing) {
+    lesson = null;
+    replay = false;
+    tutorial.hide();
+  }
+  refreshControls();
+  $('sensor').textContent = 'Touch release';
+  $('hint').textContent = freeAim()
+    ? 'Drag to aim, then hold and release BOWL.'
+    : 'Choose a lane, then hold and release BOWL.';
   status('Touch controls enabled.');
 };
 function touchAim(e) {
@@ -335,7 +426,7 @@ function touchAim(e) {
   transmit();
 }
 preview.onpointerdown = (e) => {
-  if (mode === 'touch') {
+  if (mode === 'touch' && freeAim() && !practicing) {
     preview.setPointerCapture(e.pointerId);
     touchAim(e);
   }
@@ -351,7 +442,7 @@ preview.onpointerup = (e) => {
 };
 bowl.onpointerdown = (e) => {
   if (
-    !connected ||
+    (!connected && !practicing) ||
     activePointer !== null ||
     (mode === 'motion' && (!neutral || performance.now() - lastSensor > 900))
   )
@@ -360,23 +451,46 @@ bowl.onpointerdown = (e) => {
   bowl.setPointerCapture(e.pointerId);
   activePointer = e.pointerId;
   heldAt = performance.now();
-  drawID = send('draw');
-  if (drawID === null) {
-    stopGesture(false);
-    return;
+  if (!practicing) {
+    drawID = send('draw', { lane: freeAim() ? null : selectedLane });
+    if (drawID === null) {
+      stopGesture(false);
+      return;
+    }
   }
   if (mode === 'motion') gate.hold(tilt(sample, neutral.angle), heldAt);
+  if ((practicing || lesson) && !replay) showStep(mode === 'motion' ? 'back' : 'touch');
   bowl.classList.add('active');
+  refreshControls();
 };
 bowl.onpointerup = (e) => {
   if (e.pointerId !== activePointer) return;
   const now = performance.now();
+  const phase = gate.phase;
   const shot =
     mode === 'motion' ? gate.release(now) : { power: clamp((now - heldAt) / 900, 0.12, 1), spin: 0 };
   transmit(true);
   stopGesture(true, shot);
-  if (!shot)
-    $('hint').textContent = 'Hold, move gently back and forward, then release during the forward swing.';
+  if (!shot) {
+    replaySwing(phase);
+    return;
+  }
+  if (practicing) {
+    if (mode === 'motion') {
+      try {
+        localStorage.setItem('pip-bowling-swing-practice', 'done');
+      } catch {}
+    }
+    showStep('done', 'Your practice roll is complete. Exit practice when you are ready.');
+  } else {
+    lesson = null;
+    replay = false;
+    tutorial.hide();
+    $('hint').textContent =
+      mode === 'motion'
+        ? 'Choose a lane, then hold and swing.'
+        : 'Choose a lane, then hold and release BOWL.';
+  }
 };
 bowl.onpointercancel = bowl.onlostpointercapture = (e) => {
   if (e.pointerId === activePointer) stopGesture();
@@ -390,8 +504,14 @@ addEventListener('pagehide', () => {
   send('bye');
 });
 function frame(now) {
-  if (drawID !== null && mode === 'touch') $('intensity').value = clamp((now - heldAt) / 900, 0, 1);
-  if (drawID !== null && mode === 'motion' && now - lastSensor > 500) stopGesture();
+  if (activePointer !== null && mode === 'touch')
+    $('intensity').value = clamp((now - heldAt) / 900, 0, 1);
+  if (activePointer !== null && mode === 'motion' && now - lastSensor > 500) {
+    const phase = gate.phase;
+    stopGesture();
+    replaySwing(phase);
+    status('Motion readings paused. Keep this tab open and try again.');
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

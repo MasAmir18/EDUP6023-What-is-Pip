@@ -82,12 +82,15 @@ export class BowlingPhysics {
       }
     }
   }
-  roll(aim, power, spin, assistance) {
+  roll(aim, power, spin, assistance, lane = null) {
     if (this.ball) this.world.removeBody(this.ball);
-    const startX = aim * 1.15;
+    this.lockedLane = Number.isInteger(lane) && lane >= 0 && lane < CENTERS.length ? lane : null;
+    const locked = this.lockedLane !== null;
+    const startX = locked ? this.laneCenter(lane, -0.8) : aim * 1.15;
     const targetX = aim * (assistance ? 6.52 : 7.18);
     const speed = 12 + power * 9;
-    const lateral = ((targetX - startX) * speed) / 19.1 - (assistance ? spin * 0.76 : 0);
+    const lateral = locked ? 0 : ((targetX - startX) * speed) / 19.1 - (assistance ? spin * 0.76 : 0);
+    if (locked) spin = 0;
     const body = new C.Body({
       mass: 6.6,
       position: vec(startX, BALL_RADIUS + 0.027, -0.8),
@@ -132,6 +135,15 @@ export class BowlingPhysics {
       return up.y < 0.7 || p.y < 0.22 || Math.abs(p.x - pin.x) > 0.62 || Math.abs(p.z - pin.z) > 0.76;
     }).length;
   }
+  keepInLane(body, previousZ) {
+    const center = this.laneCenter(this.lockedLane, body.position.z);
+    const shift = center - this.laneCenter(this.lockedLane, previousZ);
+    const offset = body.position.x + shift - center;
+    const limit = this.course.laneWidth - BALL_RADIUS - 0.025;
+    body.position.x = center + Math.min(limit, Math.max(-limit, offset));
+    if (Math.abs(offset) > limit && body.velocity.x * offset > 0) body.velocity.x *= -0.18;
+    body.aabbNeedsUpdate = true;
+  }
   tick(delta, elapsed) {
     this.moveObstacles(elapsed);
     if (!this.ball) return null;
@@ -142,6 +154,7 @@ export class BowlingPhysics {
         old = body.position.clone();
       if (body.position.z > PIN_Z + 1) body.force.x += this.spin * body.mass * 1.47;
       this.world.step(STEP);
+      if (this.lockedLane !== null) this.keepInLane(body, old.z);
       this.runtime += STEP;
       const p = body.position;
       if (!this.gateCrossed && old.z > GATE_Z && p.z <= GATE_Z) {

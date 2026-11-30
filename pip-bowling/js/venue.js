@@ -1,6 +1,6 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import { makePip } from '../../pip-archery/js/world.js?bowling=1';
-import { BALL_RADIUS, CENTERS, PIN_Z } from './physics.js?v=2';
+import { BALL_RADIUS, CENTERS, PIN_Z } from './physics.js?v=3';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const color = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -159,7 +159,7 @@ export class Venue {
           0.087,
         );
       this.guide = new T.Line(
-        new T.BufferGeometry().setFromPoints([V(), V()]),
+        new T.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => V())),
         new T.LineDashedMaterial({
           color: 0xe9ffff,
           dashSize: 0.19,
@@ -379,13 +379,14 @@ export class Venue {
     return [((p.x + 1) * this.w) / 2, ((1 - p.y) * this.h) / 2, p.z];
   }
   draw(delta, time, physics, state) {
-    const { aim, power, phase, gesture, spin, assist, cinematic, paint } = state;
+    const { aim, phase, gesture, spin, assist, cinematic, paint, lane: selectedLane } = state;
     const portrait = this.camera.aspect < 0.84;
     const active = physics.ball && cinematic;
     const zoom = active
       ? Math.min(this.renderer ? 13 : 2.1, Math.max(0, -physics.ball.position.z * 0.54 - 1))
       : 0;
-    const lane = active ? physics.ball.position.x : aim * 0.24;
+    const holdX = selectedLane === null ? null : physics.laneCenter(selectedLane, 0);
+    const lane = active ? physics.ball.position.x : holdX === null ? aim * 0.24 : holdX * 0.52;
     const desired = V(lane * 0.44, portrait ? 5.7 : 4.75, portrait ? 11.3 : 8.8 - zoom);
     const focus = V(lane * 0.68, portrait ? 0.6 : 0.38, -14 - zoom * 0.69);
     this.camera.position.lerp(desired, 1 - Math.exp(-delta * 7));
@@ -400,7 +401,7 @@ export class Venue {
     const g = this.pip;
     const swing = gesture < 0 ? -gesture * 0.95 : gesture * 1.32;
     g.group.position.set(
-      -1.96 + aim * 0.29,
+      holdX === null ? -1.96 + aim * 0.29 : holdX - 0.85,
       0.04 + (phase === 'celebrate' ? Math.abs(Math.sin(time * 12)) * 0.27 : 0),
       1.06,
     );
@@ -441,11 +442,18 @@ export class Venue {
         o.position.y = 2.77 + Math.cos(time * 9 + o.userData.cascade) * 0.31;
     });
     const coords = this.guide.geometry.getAttribute('position');
-    coords.setXYZ(0, aim * 1.15, 0.027, -1.4);
-    coords.setXYZ(1, aim * (assist ? 6.52 : 7.18) + spin * 0.08, 0.027, -20);
+    for (let i = 0; i < coords.count; i++) {
+      const t = i / (coords.count - 1);
+      const z = -1.4 - t * 18.6;
+      const x =
+        selectedLane === null
+          ? T.MathUtils.lerp(aim * 1.15, aim * (assist ? 6.52 : 7.18) + spin * 0.08, t)
+          : physics.laneCenter(selectedLane, z);
+      coords.setXYZ(i, x, 0.028, z);
+    }
     coords.needsUpdate = true;
     this.guide.computeLineDistances();
-    this.guide.visible = !active && phase === 'ready' && assist;
+    this.guide.visible = !active && phase === 'ready' && (assist || selectedLane !== null);
     this.renderer.render(this.scene, this.camera);
   }
   compat(time, p, state) {
@@ -591,12 +599,19 @@ export class Venue {
         thickness * 0.84,
       );
     }
-    if (state.phase === 'ready' && state.assist) {
+    if (state.phase === 'ready' && (state.assist || state.lane !== null)) {
       c.setLineDash([4, 7]);
-      line([pt(state.aim * 1.15, 0, -1), pt(state.aim * 6.52, 0, -20)], '#efffffe3', 2);
+      const guide =
+        state.lane === null
+          ? [pt(state.aim * 1.15, 0, -1), pt(state.aim * 6.52, 0, -20)]
+          : Array.from({ length: 12 }, (_, i) => {
+              const z = -1 - (i * 19) / 11;
+              return pt(p.laneCenter(state.lane, z), 0, z);
+            });
+      line(guide, '#efffffe3', 2);
       c.setLineDash([]);
     }
-    const x = -1.91 + state.aim * 0.29,
+    const x = state.lane === null ? -1.91 + state.aim * 0.29 : p.laneCenter(state.lane, 0) - 0.86,
       z = 1.2;
     const [a, b] = pt(x, 1.0, z),
       u = Math.abs(pt(x, 0, z)[1] - b) * 0.82;

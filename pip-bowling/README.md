@@ -10,9 +10,11 @@
 
 ## Phone controller
 
-Select **Connect phone** and scan the QR code. The game also provides a controller URL and a manual pairing code. On the phone, tap **Enable motion**, point it toward the centre of the larger screen, and tap **Calibrate**. Hold **BOWL**, move the phone gently backwards and forwards, and release the **button** during the forward movement while keeping the phone securely in your hand. Orientation controls aim, a valid backswing and forward swing enable release, and recent movement controls power and spin. Assisted detection is on by default.
+Select **Connect phone** and scan the QR code. The game also provides a controller URL and a manual pairing code. Tap **Left** or **Right** to match a numbered lane on the game screen. Holding **BOWL** locks that lane for the shot. A swing controls power, and the ball stays in the selected lane even if it strikes a barrier. A stopped ball gives you a retry.
 
-If motion permission is unavailable, tap **Use touch**. Drag the aiming marker left or right, and hold and release **BOWL**. The desktop game pauses and cancels an incomplete roll on disconnection. Keep both tabs open while reconnecting, or switch to desktop controls. Recalibrate after rotating the phone.
+For motion controls, tap **Enable motion** and **Calibrate**. Hold **BOWL**, move the phone gently back then forward, and release the button during the forward motion while keeping the phone securely in your hand. **Swing tutorial** gives you a short practice round. If you release too early or too late, the controller replays the illustrated step to retry. Practice rolls do not score. **Use touch** lets you hold and release **BOWL** without sensors. **Free aim (advanced)** restores tilt or drag aiming and swing spin.
+
+The desktop game pauses and cancels an incomplete roll on disconnection. Keep both tabs open while reconnecting, or switch to desktop controls. Recalibrate after rotating the phone.
 
 The game and controller use PeerJS Cloud for signalling and WebRTC for their data channel. PeerJS supplies its shared default ICE and relay configuration. The site has no dedicated TURN deployment. Restrictive Wi-Fi and VPNs can block pairing. An installation with a managed relay can configure temporary ICE credentials in the shared `pip-archery/js/network-config.js` module.
 

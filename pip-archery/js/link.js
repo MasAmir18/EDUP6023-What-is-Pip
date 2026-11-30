@@ -128,14 +128,16 @@ export class HostLink {
       }
       if (!Number.isSafeInteger(msg.seq) || msg.seq <= client.sequence) return;
       client.sequence = msg.seq;
+      const lane = Number.isInteger(msg.lane) && msg.lane >= 0 && msg.lane < 4 ? msg.lane : null;
       if (msg.type === 'aim' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
         this.input('aim', {
           x: Math.min(0.99, Math.max(0.01, msg.x)),
           y: Math.min(0.99, Math.max(0.01, msg.y)),
+          ...(Object.hasOwn(msg, 'lane') ? { lane } : {}),
         });
       } else if (msg.type === 'draw' && client.draw === null) {
         client.draw = msg.seq;
-        this.input('draw');
+        this.input('draw', lane === null ? undefined : { lane });
       } else if ((msg.type === 'release' || msg.type === 'cancel') && client.draw === msg.draw) {
         client.draw = null;
         const shot = Number.isFinite(msg.power) && Number.isFinite(msg.spin)
