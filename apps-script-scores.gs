@@ -1,6 +1,5 @@
-// Paste the Google Sheet link where you want to save scores.
-const PIP_SHEET_URL = "";
-// Optional properties PIP_SCORES_SHEET and PIP_REVIEWS_SHEET override Scores and Reviews.
+// Deploy as a web app, execute as yourself, and allow Anyone.
+// The first valid submission creates the PIP Score Board spreadsheet in your Drive.
 const PIP_GAME_IDS = [
   'place',
   'time',
@@ -17,12 +16,10 @@ const PIP_GAME_IDS = [
 ];
 const PIP_TABLES = {
   scores: {
-    property: 'PIP_SCORES_SHEET',
     name: 'Scores',
     columns: ['time', 'name', 'game', 'score', 'max', 'className'],
   },
   reviews: {
-    property: 'PIP_REVIEWS_SHEET',
     name: 'Reviews',
     columns: ['time', 'name', 'rating', 'comment', 'status'],
   },
@@ -137,12 +134,14 @@ function pipEntry_(request) {
 
 function pipTable_(action, create) {
   const properties = PropertiesService.getScriptProperties();
-  const id = properties.getProperty('PIP_SPREADSHEET_ID');
-  if (!PIP_SHEET_URL && !id) throw new Error('Paste your Google Sheet link into PIP_SHEET_URL.');
-  const { property, name, columns: headers } = PIP_TABLES[action];
-  const book = PIP_SHEET_URL ? SpreadsheetApp.openByUrl(PIP_SHEET_URL) : SpreadsheetApp.openById(id);
-  const sheetName = properties.getProperty(property) || name;
-  const sheet = book.getSheetByName(sheetName) || (create ? book.insertSheet(sheetName) : null);
+  const key = 'PIP_AUTO_SCOREBOARD_ID';
+  const id = properties.getProperty(key);
+  if (!id && !create) return null;
+  const { name, columns: headers } = PIP_TABLES[action];
+  // The caller holds the script lock during writes, including first-time setup.
+  const book = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.create('PIP Score Board');
+  if (!id) properties.setProperty(key, book.getId());
+  const sheet = book.getSheetByName(name) || (create ? book.insertSheet(name) : null);
   if (!sheet) return null;
   if (!sheet.getLastRow()) {
     if (!create) return null;
