@@ -116,30 +116,4 @@ export function sensorVector(source) {
     : null;
 }
 
-export function orientationVector(alpha, beta, gamma) {
-  const a = alpha * rad,
-    b = beta * rad,
-    g = gamma * rad;
-  const x = Math.cos(a) * Math.sin(g) + Math.sin(a) * Math.sin(b) * Math.cos(g);
-  const y = Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.sin(b) * Math.cos(g);
-  const z = Math.cos(b) * Math.cos(g);
-  return {
-    yaw: Math.atan2(y, x),
-    pitch: Math.asin(clamp(z, -1, 1)),
-    honest: Math.hypot(x, y) > 0.39,
-    alpha: a,
-    beta: b,
-    gamma: g,
-  };
-}
-export function relativeAim(sample, neutral, screen, sensitivity) {
-  const yaw =
-    sample.honest && neutral.honest
-      ? wrap(sample.yaw - neutral.yaw)
-      : wrap(sample.alpha - neutral.alpha);
-  const side = wrap(sample.gamma - neutral.gamma);
-  const amount = yaw * Math.cos(screen) + side * Math.sin(screen) * 0.8;
-  const dead = Math.abs(amount) > 0.026 ? amount - Math.sign(amount) * 0.026 : 0;
-  return clamp(0.5 + dead * 0.87 * sensitivity, 0.01, 0.99);
-}
 export const asRadians = (n) => n * rad;

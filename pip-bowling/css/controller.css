@@ -51,37 +51,6 @@
 #manual button {
   justify-self: start;
 }
-.aim {
-  height: clamp(88px, 22svh, 170px);
-  border: 1px solid #64b8bb80;
-  border-radius: 14px;
-  position: relative;
-  touch-action: none;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 24.8%, #9ff9dc34 24.8% 25%),
-    radial-gradient(ellipse, #246c70, #13324b);
-}
-.aim small {
-  position: absolute;
-  bottom: 7px;
-  right: 9px;
-  color: #c7f5e8;
-  font-size: 11px;
-  pointer-events: none;
-}
-#aim-dot {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 16px;
-  height: 16px;
-  border: 1px solid #e8fff7;
-  border-radius: 50%;
-  background: var(--aqua);
-  box-shadow: 0 0 13px #82ffb4a0;
-  pointer-events: none;
-}
 .modes {
   display: flex;
   gap: 5px;
@@ -210,4 +179,39 @@ details label {
   color: #baf4e8;
   background: #102e42;
   font-weight: 700;
+}
+
+.spot-picker {
+  margin: 0 0 8px;
+  padding: 5px 8px 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.spot-picker legend {
+  padding: 0 5px;
+  color: #c5dbe8;
+  font-weight: 700;
+  font-size: 11px;
+}
+.spot-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.spot-buttons button {
+  min-height: 35px;
+  padding: 5px 2px;
+  border-radius: 6px;
+  font-size: clamp(10px, 3.1vw, 12px);
+}
+.spot-buttons button[aria-pressed='true'] {
+  background: var(--aqua);
+  border-color: var(--aqua);
+  color: var(--aqua-dark);
+}
+.handset .spot-status {
+  margin: 4px 0 2px;
+  min-height: 0;
+  font-size: 11px;
 }

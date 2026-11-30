@@ -14,10 +14,11 @@ function doPost(event) {
     'Tropical Bowling Resort', 'Neon Bowling Club', 'Jungle Bowling Adventure',
     'Sky Bowling Arena', 'Grand Bowling Championship',
   ];
-  const metrics = ['score', 'stars', 'correct', 'wrong', 'misses', 'pins', 'strikes', 'spares', 'bestStreak', 'rolls', 'seconds'];
+  const metrics = ['score', 'stars', 'correct', 'wrong', 'misses', 'pins', 'strikes', 'spares', 'bestStreak', 'rolls', 'seconds', 'unanswered'];
   if (!data || !venues.includes(data.venue)) return reply();
+  if (data.unanswered === undefined) data.unanswered = 0;
   if (!metrics.every(key => Number.isSafeInteger(data[key]) && data[key] >= 0 && data[key] <= 100000)) return reply();
-  if (data.stars < 1 || data.stars > 3 || data.correct + data.wrong !== (data.bonus ? 5 : 4)) return reply();
+  if (data.stars < 1 || data.stars > 3 || data.correct + data.wrong + data.unanswered !== (data.bonus ? 5 : 4)) return reply();
   if (data.rolls < data.correct + data.wrong + data.misses) return reply();
 
   const id = PropertiesService.getScriptProperties().getProperty('BOWLING_SPREADSHEET_ID');

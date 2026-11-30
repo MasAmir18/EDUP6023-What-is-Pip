@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#0b192d" />
     <title>Pip Bowling · Phone controller</title>
-    <link rel="stylesheet" href="css/bowling.css?v=4" />
-    <link rel="stylesheet" href="css/controller.css?v=4" />
+    <link rel="stylesheet" href="css/bowling.css?v=5" />
+    <link rel="stylesheet" href="css/controller.css?v=5" />
     <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-    <script type="module" src="js/controller.js?v=4"></script>
+    <script type="module" src="js/controller.js?v=5"></script>
   </head>
   <body class="controller">
     <main class="handset">
@@ -44,9 +44,11 @@
             <span>Right</span> →
           </button>
         </div>
-        <div id="aim" class="aim" aria-label="Touch aim" hidden>
-          <span id="aim-dot" aria-hidden="true"></span><small>Drag left or right</small>
-        </div>
+        <fieldset id="spot-picker" class="spot-picker">
+          <legend>Release position</legend>
+          <div id="spot-buttons" class="spot-buttons"></div>
+          <p id="spot-status" class="spot-status">Choose a spot on the lane.</p>
+        </fieldset>
         <div class="modes">
           <button class="quiet" id="motion">Enable motion</button
           ><button class="quiet" id="calibrate" disabled>Calibrate</button
@@ -54,7 +56,7 @@
         </div>
         <p id="game-status" class="game-status" role="status" hidden></p>
         <p id="sensor" class="sensor-status">Touch release</p>
-        <p id="hint">Choose a lane, then hold and release BOWL.</p>
+        <p id="hint">Choose a lane and release spot, then hold and release BOWL.</p>
         <button id="bowl" class="primary bowl" disabled>
           Hold to bowl <small>Keep the phone in your hand</small>
         </button>
@@ -63,13 +65,7 @@
         <button class="quiet tutorial-trigger" id="practice-back" hidden>Back to controller</button>
         <details>
           <summary>Controller settings</summary>
-          <label><input id="free-aim" type="checkbox" /> Free aim (advanced)</label>
-          <label
-            >Aim sensitivity
-            <input id="sensitivity" type="range" min=".55" max="2.6" value="1" step=".05"
-          /></label>
           <label><input id="assist" type="checkbox" checked /> Assisted swing detection</label>
-          <label><input id="invert" type="checkbox" /> Invert left and right</label>
           <label><input id="vibrate" type="checkbox" checked /> Vibrate on impact</label>
         </details>
         <footer>

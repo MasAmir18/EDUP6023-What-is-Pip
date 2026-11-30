@@ -1,6 +1,6 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import { makePip } from '../../pip-archery/js/world.js?bowling=1';
-import { BALL_RADIUS, CENTERS, PIN_Z } from './physics.js?v=4';
+import { BALL_RADIUS, CENTERS, PIN_Z } from './physics.js?v=5';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const color = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -170,6 +170,12 @@ export class Venue {
       );
       this.guide.frustumCulled = false;
       this.scene.add(this.guide);
+      this.releaseRing = new T.Mesh(
+        new T.RingGeometry(0.13, 0.23, 30),
+        new T.MeshBasicMaterial({ color: 0x85ffe6, side: T.DoubleSide }),
+      );
+      this.releaseRing.rotation.x = -Math.PI / 2;
+      this.scene.add(this.releaseRing);
     }
     this.quality('medium');
     addEventListener('resize', () => this.resize());
@@ -379,13 +385,13 @@ export class Venue {
     return [((p.x + 1) * this.w) / 2, ((1 - p.y) * this.h) / 2, p.z];
   }
   draw(delta, time, physics, state) {
-    const { aim, phase, gesture, spin, assist, cinematic, paint, lane: selectedLane } = state;
+    const { aim, phase, gesture, spin, assist, cinematic, paint, spot, lane: selectedLane } = state;
     const portrait = this.camera.aspect < 0.84;
     const active = physics.ball && cinematic;
     const zoom = active
       ? Math.min(this.renderer ? 13 : 2.1, Math.max(0, -physics.ball.position.z * 0.54 - 1))
       : 0;
-    const holdX = selectedLane === null ? null : physics.laneCenter(selectedLane, 0);
+    const holdX = selectedLane === null ? null : physics.releaseX(selectedLane, spot ?? 2, 0);
     const lane = active ? physics.ball.position.x : holdX === null ? aim * 0.24 : holdX * 0.52;
     const desired = V(lane * 0.44, portrait ? 5.7 : 4.75, portrait ? 11.3 : 8.8 - zoom);
     const focus = V(lane * 0.68, portrait ? 0.6 : 0.38, -14 - zoom * 0.69);
@@ -431,7 +437,8 @@ export class Venue {
     this.trophy.position.set(g.group.position.x + 0.84, 1.02 + Math.sin(time * 11) * 0.09, 1.09);
     this.trophy.rotation.y = time * 1.12;
     this.pinModels.forEach((o, i) => {
-      const { body } = physics.pins[i];
+      const { body, knockedDown } = physics.pins[i];
+      o.visible = !knockedDown;
       o.position.copy(body.position);
       o.quaternion.copy(body.quaternion);
     });
@@ -448,12 +455,16 @@ export class Venue {
       const x =
         selectedLane === null
           ? T.MathUtils.lerp(aim * 1.15, aim * (assist ? 6.52 : 7.18) + spin * 0.08, t)
-          : physics.laneCenter(selectedLane, z);
+          : physics.releaseX(selectedLane, spot ?? 2, z);
       coords.setXYZ(i, x, 0.028, z);
     }
     coords.needsUpdate = true;
     this.guide.computeLineDistances();
-    this.guide.visible = !active && phase === 'ready' && (assist || selectedLane !== null);
+    this.guide.visible =
+      !active && phase === 'ready' && (selectedLane === null ? assist : spot !== null);
+    this.releaseRing.visible = phase === 'ready' && selectedLane !== null && spot !== null;
+    if (this.releaseRing.visible)
+      this.releaseRing.position.set(physics.releaseX(selectedLane, spot, -0.8), 0.03, -0.8);
     this.renderer.render(this.scene, this.camera);
   }
   compat(time, p, state) {
@@ -581,7 +592,9 @@ export class Venue {
         '#ffbe69',
       );
     }
-    for (const { body } of [...p.pins].sort((a, b) => a.body.position.z - b.body.position.z)) {
+    for (const { body } of p.pins
+      .filter((pin) => !pin.knockedDown)
+      .sort((a, b) => a.body.position.z - b.body.position.z)) {
       const { x, y, z } = body.position,
         up = body.quaternion.vmult(body.position.clone().set(0, 1, 0));
       const middle = pt(x, y, z),
@@ -599,19 +612,27 @@ export class Venue {
         thickness * 0.84,
       );
     }
-    if (state.phase === 'ready' && (state.assist || state.lane !== null)) {
+    if (state.phase === 'ready' && (state.lane === null ? state.assist : state.spot !== null)) {
       c.setLineDash([4, 7]);
       const guide =
         state.lane === null
           ? [pt(state.aim * 1.15, 0, -1), pt(state.aim * 6.52, 0, -20)]
           : Array.from({ length: 12 }, (_, i) => {
               const z = -1 - (i * 19) / 11;
-              return pt(p.laneCenter(state.lane, z), 0, z);
+              return pt(p.releaseX(state.lane, state.spot, z), 0, z);
             });
       line(guide, '#efffffe3', 2);
       c.setLineDash([]);
+      if (state.lane !== null) {
+        const [x, y] = pt(p.releaseX(state.lane, state.spot, -0.8), 0, -0.8);
+        circle(x, y, 10, 4.5, '#7ff5dc');
+        circle(x, y, 6, 2.3, '#174e66');
+      }
     }
-    const x = state.lane === null ? -1.91 + state.aim * 0.29 : p.laneCenter(state.lane, 0) - 0.86,
+    const x =
+        state.lane === null
+          ? -1.91 + state.aim * 0.29
+          : p.releaseX(state.lane, state.spot ?? 2, 0) - 0.86,
       z = 1.2;
     const [a, b] = pt(x, 1.0, z),
       u = Math.abs(pt(x, 0, z)[1] - b) * 0.82;

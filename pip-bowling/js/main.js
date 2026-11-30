@@ -1,11 +1,13 @@
-import { HostLink } from '../../pip-archery/js/link.js?bowling=3';
-import { mountTutorial, reviewSteps } from './tutorial.js?v=4';
-import { drawClue, questions } from '../../pip-archery/js/levels.js?v=4';
-import { Audio } from '../../pip-archery/js/audio.js?v=4';
-import { courses, balls, bonusCourse } from './courses.js?v=4';
-import { BowlingPhysics, CENTERS, PIN_Z } from './physics.js?v=4';
-import { Venue } from './venue.js?v=4';
-import { scoreboardURL } from './scoreboard-config.js?v=4';
+import { createFrame, recordRoll } from './frame.js?v=5';
+import { closestSpot, releaseSpots } from './placement.js?v=5';
+import { HostLink } from '../../pip-archery/js/link.js?bowling=4';
+import { mountTutorial, reviewSteps } from './tutorial.js?v=5';
+import { drawClue, questions } from '../../pip-archery/js/levels.js?v=5';
+import { Audio } from '../../pip-archery/js/audio.js?v=5';
+import { courses, balls, bonusCourse } from './courses.js?v=5';
+import { BowlingPhysics, CENTERS, PIN_Z } from './physics.js?v=5';
+import { Venue } from './venue.js?v=5';
+import { scoreboardURL } from './scoreboard-config.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -50,8 +52,11 @@ let selected = 0,
   phoneAim = 0,
   phonePose = 0,
   lastPhoneStage = null,
+  lastPhoneFrame = null,
   phoneLane = null,
-  shotLane = null;
+  shotLane = null,
+  phoneSpot = null,
+  shotSpot = null;
 let pointer = null,
   source = null,
   chargedAt = 0,
@@ -65,8 +70,7 @@ let pointer = null,
   deadline = 0;
 let labelElements = [],
   q,
-  shotsForFrame = 0,
-  firstCorrect = false,
+  frame = createFrame(),
   bonus = false,
   bestTotal = 0,
   shotContact = false;
@@ -99,6 +103,7 @@ const host = new HostLink(
       phoneAim = payload.x * 2 - 1;
       phonePose = payload.y * 2 - 1;
       phoneLane = payload.lane ?? null;
+      phoneSpot = payload.spot ?? null;
       if (wantsPhone && source !== 'pointer' && source !== 'keys') {
         usingPhone = true;
         goalAim = phoneAim;
@@ -114,7 +119,8 @@ const host = new HostLink(
         usingPhone = true;
         wantsPhone = true;
         goalAim = phoneAim;
-        begin('phone', payload.lane);
+        const lane = frame.lane ?? payload.lane;
+        begin('phone', lane, lane === null ? null : (payload.spot ?? 2));
       }
       host.event('bowling-draw', { draw: payload.draw, accepted, stage: phoneStage() });
     }
@@ -142,7 +148,7 @@ const host = new HostLink(
         open('pair', 'Phone connection lost. The game is paused while it reconnects.');
     }
   },
-  new URL('../controller.html?v=4', import.meta.url),
+  new URL('../controller.html?v=5', import.meta.url),
   true,
 );
 addEventListener('pagehide', () => host.reset(false));
@@ -159,6 +165,13 @@ function phoneStage() {
 function syncPhone(force = false) {
   if (host.state !== 'connected') return;
   const stage = phoneStage();
+  const roll = Math.min(2, frame.rolls + (frame.complete ? 0 : 1));
+  const lane = roll === 2 ? frame.lane : null;
+  const key = current + ':' + roll + ':' + lane;
+  if (force || key !== lastPhoneFrame) {
+    lastPhoneFrame = key;
+    host.event('bowling-frame', { roll, lane });
+  }
   if (force || stage !== lastPhoneStage) {
     lastPhoneStage = stage;
     host.event('bowling-state', stage);
@@ -245,7 +258,7 @@ function open(name, message) {
   }
   if (name === 'help') {
     body.innerHTML =
-      '<div id="help-tutorial"></div><p>Study the clue above the lanes. Bowl into the lane labelled with the preposition that fits. The next question appears automatically.</p><ol><li><b>Mouse or touch:</b> Move left or right to aim. Hold to build power, then release to bowl.</li><li><b>Keyboard:</b> Aim with A/D or the arrow keys. Hold and release Space. R centres aim and Escape pauses.</li><li><b>Phone:</b> Pair the phone and choose a lane with its arrows. Tap Enable motion, wait for Motion release ready, then hold BOWL and swing. Use touch is available without sensors.</li></ol><p>A gutter ball gives you another try. Bowl down all the pins in the correct lane for a Grammar Strike, or clear the rest on a second roll for a Grammar Spare.</p>';
+      '<div id="help-tutorial"></div><p>Study the clue above the lanes. Bowl into the lane labelled with the preposition that fits. The next question appears automatically.</p><ol><li><b>Mouse or touch:</b> Move left or right to aim. Hold to build power, then release to bowl.</li><li><b>Keyboard:</b> Aim with A/D or the arrow keys. Hold and release Space. R centres aim and Escape pauses.</li><li><b>Phone:</b> Pair the phone and choose a lane with its arrows. Tap Enable motion, wait for Motion release ready, then hold BOWL and swing. Use touch is available without sensors.</li></ol><p>Choose a release spot before holding BOWL. Each question allows two rolls on the same rack unless you strike. A strike in the correct lane earns 50 bonus points, and a spare earns 25.</p>';
   }
   if (name === 'help') reviewSteps(mountTutorial($('help-tutorial')));
   if (name === 'pause') {
@@ -473,6 +486,7 @@ function start() {
     correct: 0,
     wrong: 0,
     misses: 0,
+    unanswered: 0,
     pins: 0,
     strikes: 0,
     spares: 0,
@@ -501,8 +515,9 @@ function nextFrame() {
   }
   q = list[current];
   phase = 'ready';
-  shotsForFrame = 0;
-  firstCorrect = false;
+  frame = createFrame();
+  $('roll-number').textContent = 'Roll 1 of 2';
+  $('knockdown-effect').hidden = true;
   gesture = 0;
   $('feedback').hidden = true;
   $('progress').textContent = bonus
@@ -535,10 +550,11 @@ function hud() {
   const answers = stats.correct + stats.wrong;
   $('accuracy').textContent = answers ? Math.round((stats.correct / answers) * 100) + '%' : '—';
 }
-function begin(which, lane = null) {
+function begin(which, lane = null, spot = null) {
   if (paused || phase !== 'ready' || source) return;
   source = which;
   shotLane = lane;
+  shotSpot = spot;
   chargedAt = performance.now();
   desktopSpin = 0;
   $('feedback').hidden = true;
@@ -547,6 +563,7 @@ function begin(which, lane = null) {
 function cancel() {
   source = null;
   shotLane = null;
+  shotSpot = null;
   pointer = null;
   gesture = 0;
   $('power').value = 0;
@@ -556,13 +573,14 @@ function roll(which, shot) {
   const power = shot?.power ?? clamp((performance.now() - chargedAt) / 930, 0.14, 1),
     spin = shot?.spin ?? desktopSpin;
   const locked = shotLane;
+  const release = shotSpot ?? 2;
   cancel();
   if (paused || phase !== 'ready') return;
   const direction = which === 'phone' ? phoneAim : goalAim;
   phase = 'rolling';
   stats.rolls++;
   shotContact = false;
-  physics.roll(direction, power, spin, config.assist, locked);
+  physics.roll(direction, power, spin, config.assist, locked, release);
   gesture = 1;
   audio.cue('release');
   audio.tone(66, 0.85, config.effects * 0.05, 'triangle', 0, 38);
@@ -578,31 +596,24 @@ function say(title, detail) {
   panel.hidden = false;
   audio.say(title + '. ' + detail);
 }
+function animateClear(strike, points) {
+  const panel = $('knockdown-effect');
+  panel.className = 'knockdown-effect ' + (strike ? 'strike-effect' : 'spare-effect');
+  $('knockdown-title').textContent = strike ? 'STRIKE!' : 'SPARE!';
+  $('knockdown-points').textContent = points ? '+' + points + ' bonus points' : 'All pins cleared';
+  panel.hidden = false;
+}
 function feedback(result) {
-  const { lane, laneFallen, added } = result;
+  const { lane, laneFallen, laneAdded, added } = result;
+  const pinsPerLane = bonus ? 25 : 10;
+  const outcome = recordRoll(frame, result, physics.lockedLane, pinsPerLane);
+  const { rollNumber, grade, strike, spare, complete } = outcome;
+  const correct = lane >= 0 && q.options[lane] === q.word;
   stats.pins += added;
   gesture = 0;
-  if (lane < 0) {
-    stats.misses++;
-    hud();
-    if (physics.lockedLane === null) say('Gutter ball', 'No answer lane reached. Aim again to retry.');
-    else say('Pins not reached', 'Try another roll in your selected lane.');
-    audio.cue('miss');
-    host.event('impact', 'miss');
-    phase = 'feedback';
-    deadline = elapsed + 1.52;
-    return;
-  }
-  shotsForFrame++;
-  const correct = q.options[lane] === q.word;
-  labelElements[lane].classList.add(correct ? 'correct' : 'wrong');
-  let caption,
-    detail = q.explanation,
-    spare = false,
-    strike = false;
-  if (shotsForFrame === 1) {
+
+  if (grade) {
     if (correct) {
-      firstCorrect = true;
       stats.correct++;
       stats.streak++;
       stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
@@ -612,34 +623,69 @@ function feedback(result) {
       stats.streak = 0;
     }
   }
+  if (complete && !frame.graded) {
+    stats.unanswered++;
+    stats.streak = 0;
+  }
+
+  let points = 0;
   if (correct) {
-    stats.score += Math.min(laneFallen, added) * 5;
-    const clear = laneFallen === (bonus ? 25 : 10);
-    strike = clear && shotsForFrame === 1;
-    spare = clear && shotsForFrame === 2 && firstCorrect;
+    stats.score += laneAdded * 5;
     if (strike) {
       stats.strikes++;
-      stats.score += 50;
-    }
-    if (spare) {
+      points = 50;
+    } else if (spare) {
       stats.spares++;
-      stats.score += 25;
+      points = 25;
     }
-    caption = strike ? 'Grammar strike!' : spare ? 'Grammar spare!' : 'Correct lane!';
-    audio.cue(strike ? 'victory' : 'correct');
-    host.event('impact', strike ? 'strike' : 'hit');
-    if (!clear && shotsForFrame === 1 && !bonus) detail += ' Roll again to try for a spare.';
-  } else {
-    caption = shotsForFrame === 1 ? 'Good try!' : 'Spare attempt complete';
-    detail = 'The answer is “' + q.word + '”. ' + detail;
-    audio.cue('wrong');
-    host.event('impact', 'hit');
+    stats.score += points;
   }
+
+  let title, detail;
+  if (lane < 0) {
+    stats.misses++;
+    title = physics.lockedLane === null ? 'Gutter ball' : 'Pins not reached';
+    detail = complete
+      ? 'The answer is “' + q.word + '”. ' + q.explanation
+      : 'Choose a release spot for roll 2.';
+    audio.cue('miss');
+    host.event('impact', 'miss');
+  } else {
+    labelElements[lane].classList.add(correct ? 'correct' : 'wrong');
+    title = strike
+      ? correct
+        ? 'Grammar strike!'
+        : 'Strike!'
+      : spare
+        ? correct
+          ? 'Grammar spare!'
+          : 'Spare!'
+        : correct
+          ? 'Correct lane!'
+          : 'Question complete';
+    const pinSummary = laneFallen + ' of ' + pinsPerLane + ' pins down.';
+    detail =
+      rollNumber === 1 && !complete
+        ? pinSummary + ' Choose a release spot for roll 2.'
+        : correct
+          ? q.explanation
+          : 'The answer is “' + q.word + '”. ' + q.explanation;
+
+    if (strike || spare) {
+      animateClear(strike, points);
+      audio.cue(strike ? 'victory' : 'correct');
+      if (spare) audio.tone(659, 0.25, config.effects * 0.11, 'sine', 0.2, 880);
+      host.event('impact', strike ? 'strike' : 'spare');
+    } else {
+      audio.cue(correct ? 'correct' : 'wrong');
+      host.event('impact', 'hit');
+    }
+  }
+  if (!complete && lane >= 0 && !correct) title = 'Roll 1 complete';
   hud();
-  say(caption, detail);
-  const playAgain = correct && shotsForFrame === 1 && !strike && !bonus;
-  phase = playAgain ? 'feedback' : 'advance';
-  deadline = elapsed + (strike || spare ? 2.75 : 3.25);
+  say(title, detail);
+  phase = complete ? 'advance' : 'feedback';
+  deadline = elapsed + (strike || spare ? 3.25 : complete ? 3 : 1.75);
 }
 function finish() {
   stats.seconds = Math.max(0, Math.round((performance.now() - started - pauseTime) / 1000));
@@ -692,6 +738,7 @@ function results() {
     ['Correct answers', stats.correct],
     ['Incorrect answers', stats.wrong],
     ['Physical misses', stats.misses],
+    ['Unanswered questions', stats.unanswered],
     ['Pins knocked down', stats.pins],
     ['Grammar strikes', stats.strikes],
     ['Grammar spares', stats.spares],
@@ -721,6 +768,20 @@ function results() {
   options.append(button('Play again', 'quiet', start), button('Main menu', 'quiet', menu));
   body.append(options);
 }
+function desktopPlacement() {
+  const x = goalAim * (config.assist ? 6.52 : 7.18);
+  const lane =
+    frame.lane ??
+    [0, 1, 2, 3].find(
+      (index) => Math.abs(x - physics.laneCenter(index, PIN_Z)) <= physics.course.laneWidth,
+    );
+  const spot =
+    lane === undefined
+      ? null
+      : closestSpot(physics.course.laneWidth, x - physics.laneCenter(lane, PIN_Z));
+  return { lane: lane ?? null, spot };
+}
+
 function localAim(clientX) {
   wantsPhone = false;
   usingPhone = false;
@@ -748,7 +809,8 @@ range.onpointerdown = (e) => {
   localAim(e.clientX);
   pointer = e.pointerId;
   range.setPointerCapture(pointer);
-  begin('pointer');
+  const { lane, spot } = desktopPlacement();
+  begin('pointer', lane, spot);
 };
 range.onpointerup = (e) => {
   if (e.pointerId === pointer) {
@@ -788,7 +850,8 @@ document.addEventListener('keydown', (e) => {
     if (!e.repeat) {
       wantsPhone = false;
       usingPhone = false;
-      begin('keys');
+      const { lane, spot } = desktopPlacement();
+      begin('keys', lane, spot);
     }
   }
 });
@@ -824,6 +887,8 @@ function loop(now) {
         if (result) feedback(result);
       } else if (phase === 'ready') physics.moveObstacles(elapsed);
       if (phase === 'feedback' && elapsed >= deadline) {
+        physics.sweepPins();
+        $('roll-number').textContent = 'Roll 2 of 2';
         phase = 'ready';
         $('feedback').hidden = true;
         labelElements.forEach((label) => label.classList.remove('correct', 'wrong'));
@@ -857,16 +922,24 @@ function loop(now) {
               ? 'Building power'
               : 'Aim and hold to bowl'
           : 'Pins settling';
-    const lane =
+    const placement =
       phase === 'rolling'
-        ? physics.lockedLane
-        : source === 'phone'
-          ? shotLane
+        ? { lane: physics.lockedLane, spot: physics.releaseSpot }
+        : source
+          ? { lane: shotLane, spot: shotSpot }
           : usingPhone
-            ? phoneLane
-            : null;
+            ? { lane: frame.lane ?? phoneLane, spot: phoneSpot }
+            : desktopPlacement();
+    const { lane, spot } = placement;
+    $('release-label').textContent =
+      phase === 'ready' && lane !== null
+        ? spot === null
+          ? 'Choose a release spot'
+          : 'Release: ' + releaseSpots[spot]
+        : '';
     venue.draw(delta, elapsed, physics, {
       lane,
+      spot,
       aim,
       power,
       phase,

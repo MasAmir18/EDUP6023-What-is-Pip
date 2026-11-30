@@ -9,10 +9,10 @@
       content="Join Pip at five bowling venues. Read the picture and roll into the lane with the preposition that fits."
     />
     <title>Pip · Preposition Bowling Resort</title>
-    <link rel="stylesheet" href="css/bowling.css?v=4" />
+    <link rel="stylesheet" href="css/bowling.css?v=5" />
     <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script type="module" src="js/main.js?v=4"></script>
+    <script type="module" src="js/main.js?v=5"></script>
   </head>
   <body>
     <header class="header shell">
@@ -84,11 +84,20 @@
         </div>
         <div id="lane-labels" class="lane-labels" aria-label="Answer lanes"></div>
         <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+        <div id="knockdown-effect" class="knockdown-effect" aria-hidden="true" hidden>
+          <div class="knockdown-ring"></div>
+          <span class="effect-pin effect-pin-left"></span>
+          <span class="effect-pin effect-pin-right"></span>
+          <strong id="knockdown-title"></strong>
+          <small id="knockdown-points"></small>
+        </div>
         <footer class="game-footer">
           <span>Score <strong id="score">0</strong></span>
           <span>Streak <strong id="streak">0</strong></span>
           <span>Grammar <strong id="accuracy">—</strong></span>
           <span>Pins <strong id="pins">0</strong></span>
+          <strong id="roll-number">Roll 1 of 2</strong>
+          <span id="release-label"></span>
           <span id="gesture-status">Aim and hold to bowl</span>
           <label>Power <progress id="power" max="1" value="0"></progress></label>
         </footer>

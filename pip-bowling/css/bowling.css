@@ -754,3 +754,142 @@ dialog ol {
     margin-right: 3px;
   }
 }
+
+.knockdown-effect {
+  --flash: #ffee9d;
+  --accent: #ffbb50;
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: grid;
+  justify-items: center;
+  width: min(70vw, 450px);
+  isolation: isolate;
+  text-align: center;
+  pointer-events: none;
+  animation: clear-away 3.25s both;
+}
+.spare-effect {
+  --flash: #dbfff5;
+  --accent: #52e4cd;
+}
+.knockdown-ring {
+  position: absolute;
+  z-index: -1;
+  inset: -55% -20%;
+  background: radial-gradient(ellipse, #0c213b 12%, #152c4bb3 52%, transparent 72%);
+  animation: ring-in 0.78s ease-out both;
+}
+.spare-effect .knockdown-ring {
+  background: radial-gradient(ellipse, #123847 14%, #104b5088 50%, transparent 72%);
+}
+.knockdown-effect strong {
+  color: var(--flash);
+  font: 800 italic clamp(58px, 12vw, 126px) / 0.86 var(--heading);
+  text-shadow:
+    0 0.055em #172e46,
+    0 0.09em 0.2em #06182e;
+  animation: strike-in 0.58s cubic-bezier(0.2, 0.85, 0.35, 1.25) both;
+}
+.spare-effect strong {
+  animation-name: spare-in;
+}
+.knockdown-effect small {
+  margin-top: 13px;
+  background: #102744;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 5px 12px;
+  color: var(--flash);
+  font-size: 13px;
+  font-weight: 800;
+}
+.effect-pin {
+  position: absolute;
+  z-index: -1;
+  top: -12%;
+  width: 7%;
+  height: 115%;
+  border-radius: 39% 39% 47% 47% / 28% 28% 65% 65%;
+  background: linear-gradient(#fff4e5 0 24%, var(--accent) 25% 31%, #fff4e5 32% 43%, var(--flash) 100%);
+  box-shadow: 0 0 22px var(--accent);
+  animation: pin-sweep 0.85s ease-out both;
+}
+.effect-pin-left {
+  left: 8%;
+  --pin-slide: -4rem;
+  --pin-rotate: -32deg;
+}
+.effect-pin-right {
+  right: 8%;
+  --pin-slide: 4rem;
+  --pin-rotate: 32deg;
+}
+.spare-effect .effect-pin-left {
+  --pin-slide: -1.6rem;
+  --pin-rotate: -18deg;
+}
+.spare-effect .effect-pin-right {
+  --pin-slide: 1.6rem;
+  --pin-rotate: 18deg;
+}
+@keyframes strike-in {
+  from {
+    opacity: 0;
+    transform: scale(0.45) rotate(-10deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+@keyframes spare-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotate(6deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(-3deg);
+  }
+}
+@keyframes ring-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes pin-sweep {
+  from {
+    opacity: 0;
+    transform: translateY(25px);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.75;
+    transform: translate(var(--pin-slide), -14px) rotate(var(--pin-rotate));
+  }
+}
+@keyframes clear-away {
+  0%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .knockdown-effect,
+  .knockdown-effect * {
+    animation: none !important;
+  }
+}

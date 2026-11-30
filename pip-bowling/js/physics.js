@@ -6,6 +6,7 @@ export const PIN_Z = -23.25;
 export const BALL_RADIUS = 0.27;
 export const PIN_HEIGHT = 0.76;
 export const PIN_RADIUS = 0.125;
+import { releaseOffset } from './placement.js?v=5';
 const STEP = 1 / 120;
 const vec = (x = 0, y = 0, z = 0) => new C.Vec3(x, y, z);
 
@@ -82,17 +83,18 @@ export class BowlingPhysics {
       }
     }
   }
-  roll(aim, power, spin, assistance, lane = null) {
+  roll(aim, power, spin, assistance, lane = null, spot = 2) {
     if (this.ball) this.world.removeBody(this.ball);
     this.lockedLane = Number.isInteger(lane) && lane >= 0 && lane < CENTERS.length ? lane : null;
     const locked = this.lockedLane !== null;
-    const startX = locked ? this.laneCenter(lane, -0.8) : aim * 1.15;
+    this.releaseSpot = spot;
+    const startX = locked ? this.releaseX(lane, spot, -0.8) : aim * 1.15;
     const targetX = aim * (assistance ? 6.52 : 7.18);
     const speed = 12 + power * 9;
     const lateral = locked ? 0 : ((targetX - startX) * speed) / 19.1 - (assistance ? spin * 0.76 : 0);
     if (locked) spin = 0;
     const body = new C.Body({
-      mass: 6.6,
+      mass: locked ? 3.5 : 6.6,
       position: vec(startX, BALL_RADIUS + 0.027, -0.8),
       linearDamping: 0.065,
       angularDamping: 0.026,
@@ -116,6 +118,7 @@ export class BowlingPhysics {
     this.accumulator = 0;
     this.spin = spin;
     this.before = this.fallen();
+    this.beforeByLane = CENTERS.map((_, i) => this.fallen(i));
     return body;
   }
   moveObstacles(elapsed) {
@@ -126,14 +129,26 @@ export class BowlingPhysics {
       o.body.aabbNeedsUpdate = true;
     }
   }
+  releaseX(lane, spot, z) {
+    return this.laneCenter(lane, z) + releaseOffset(this.course.laneWidth, spot);
+  }
+  isFallen(pin) {
+    if (pin.knockedDown) return true;
+    const up = pin.body.quaternion.vmult(vec(0, 1, 0));
+    const p = pin.body.position;
+    return up.y < 0.7 || p.y < 0.22 || Math.abs(p.x - pin.x) > 0.62 || Math.abs(p.z - pin.z) > 0.76;
+  }
   fallen(lane) {
-    const up = vec();
-    return this.pins.filter((pin) => {
-      if (lane !== undefined && pin.lane !== lane) return false;
-      pin.body.quaternion.vmult(vec(0, 1, 0), up);
-      const p = pin.body.position;
-      return up.y < 0.7 || p.y < 0.22 || Math.abs(p.x - pin.x) > 0.62 || Math.abs(p.z - pin.z) > 0.76;
-    }).length;
+    return this.pins.filter((pin) => (lane === undefined || pin.lane === lane) && this.isFallen(pin))
+      .length;
+  }
+  sweepPins() {
+    for (const pin of this.pins) {
+      if (!pin.knockedDown && this.isFallen(pin)) {
+        pin.knockedDown = true;
+        this.world.removeBody(pin.body);
+      }
+    }
   }
   keepInLane(body, previousZ) {
     const center = this.laneCenter(this.lockedLane, body.position.z);
@@ -184,6 +199,7 @@ export class BowlingPhysics {
           lane,
           fallen,
           laneFallen,
+          laneAdded: lane < 0 ? 0 : Math.max(0, laneFallen - this.beforeByLane[lane]),
           added: Math.max(0, fallen - this.before),
           hit: this.contact !== null,
         };

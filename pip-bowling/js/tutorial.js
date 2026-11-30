@@ -1,5 +1,6 @@
 const steps = {
   lane: ['Choose a lane', 'Tap Left or Right to match the lane number on the game screen.'],
+  spot: ['Choose a release spot', 'Tap a spot across your lane to set your starting line.'],
   hold: ['Hold BOWL', 'Press and keep your thumb on BOWL. Hold the phone securely.'],
   back: ['Move gently back', 'Keep holding BOWL as you move the phone slightly back.'],
   forward: ['Swing gently forward', 'Keep holding BOWL as you bring the phone forward.'],
@@ -11,7 +12,7 @@ const steps = {
   done: ['Ready to bowl!', 'Your practice roll is complete.'],
 };
 
-const ordered = ['lane', 'hold', 'back', 'forward', 'release'];
+const ordered = ['lane', 'spot', 'hold', 'back', 'forward', 'release'];
 
 export function missedStep(phase) {
   if (phase === 'back') return 'forward';
@@ -157,6 +158,30 @@ function illustration(c, step, time) {
     }
     arrow(150, 163, 99);
     arrow(214, 163, 265);
+    return;
+  }
+  if (step === 'spot') {
+    box(47, 21, 270, 167, 12, '#356477');
+    const selected = time > 0.45 ? 3 : 2;
+    for (let i = 0; i < 5; i++) oval(82 + i * 50, 147, 13, 13, i === selected ? aqua : '#96b8b8');
+    const x = 82 + selected * 50;
+    path(
+      [
+        [x, 128],
+        [x, 53],
+        [x - 7, 61],
+      ],
+      pale,
+      3,
+    );
+    path(
+      [
+        [x, 53],
+        [x + 7, 61],
+      ],
+      pale,
+      3,
+    );
     return;
   }
   if (step === 'done') {

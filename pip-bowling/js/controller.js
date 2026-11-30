@@ -1,26 +1,23 @@
-import { makePeer, PROTOCOL, freshToken, sessionPattern } from '../../pip-archery/js/link.js?bowling=3';
-import {
-  BowlingGesture,
-  orientationVector,
-  relativeAim,
-  asRadians,
-  sensorVector,
-} from './gesture.js?v=4';
-import { mountTutorial, missedStep } from './tutorial.js?v=4';
+import { makePeer, PROTOCOL, freshToken, sessionPattern } from '../../pip-archery/js/link.js?bowling=4';
+import { BowlingGesture, asRadians, sensorVector } from './gesture.js?v=5';
+import { releaseSpots } from './placement.js?v=5';
+import { mountTutorial, missedStep } from './tutorial.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const client = freshToken(),
   gate = new BowlingGesture(),
   bowl = $('bowl'),
-  preview = $('aim'),
   tutorial = mountTutorial($('swing-tutorial'));
 const laneButtons = [$('lane-left'), $('lane-right')];
 const markers = [...$('lane-track').children];
 let selectedLane = 1,
+  spot = null,
+  rackLane = null,
+  frameRoll = 1,
   practicing = false,
   lesson = null,
   replay = false;
-const freeAim = () => $('free-aim').checked;
+const currentLane = () => (!practicing ? rackLane : null) ?? selectedLane;
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const status = (message) => {
   $('status').textContent = message;
@@ -45,7 +42,6 @@ let reconnect,
   stageTimeout,
   replyTimeout;
 let mode = 'touch',
-  aim = 0.5,
   sample = null,
   orientationAt = -Infinity,
   motionAt = -Infinity,
@@ -71,6 +67,8 @@ const latestSensor = () => Math.max(orientationAt, motionAt);
 const canRoll = () => gameStage === 'ready' || gameStage === 'legacy';
 function refreshControls() {
   const held = activePointer !== null;
+  const laneLocked = !practicing && rackLane !== null;
+  const lane = currentLane();
   $('controls').hidden = !connected && !practicing;
   $('manual').hidden = connected || practicing;
   $('leave').hidden = !connected;
@@ -80,17 +78,28 @@ function refreshControls() {
   const gameStatus =
     rollReply === null ? stages[gameStage] : 'Waiting for the game to confirm the roll…';
   if ($('game-status').textContent !== gameStatus) $('game-status').textContent = gameStatus;
-  $('lane-picker').hidden = freeAim() && !practicing;
-  preview.hidden = !freeAim() || practicing;
-  laneButtons[0].disabled = held || selectedLane === 0;
-  laneButtons[1].disabled = held || selectedLane === 3;
-  $('free-aim').disabled = held || practicing;
-  $('lane-status').textContent = 'Lane ' + (selectedLane + 1) + ' of 4';
-  markers.forEach((marker, index) => marker.classList.toggle('active', index === selectedLane));
+  laneButtons[0].disabled = held || laneLocked || lane === 0;
+  laneButtons[1].disabled = held || laneLocked || lane === 3;
+  $('lane-status').textContent = laneLocked
+    ? 'Lane ' + (lane + 1) + ' · same rack'
+    : 'Lane ' + (lane + 1) + ' of 4';
+  markers.forEach((marker, index) => marker.classList.toggle('active', index === lane));
+  $('spot-status').textContent =
+    spot === null
+      ? !practicing && frameRoll === 2
+        ? 'Roll 2 · Choose a new release spot.'
+        : 'Choose a spot on the lane.'
+      : releaseSpots[spot] + ' selected' + (!practicing ? ' · Roll ' + frameRoll + ' of 2' : '');
+  spotButtons.forEach((button, index) => {
+    button.disabled =
+      held || rollReply !== null || (!practicing && gameStage !== 'ready' && gameStage !== 'legacy');
+    button.setAttribute('aria-pressed', String(index === spot));
+  });
   bowl.disabled =
     (!practicing && (!connected || (!held && (!canRoll() || rollReply !== null)))) ||
+    spot === null ||
     (mode === 'motion' && !neutral) ||
-    (practicing && ['lane', 'done'].includes(lesson));
+    (practicing && ['lane', 'spot', 'done'].includes(lesson));
 }
 function showStep(step, detail, retry = false) {
   if (lesson === step && !retry && !replay) return;
@@ -102,6 +111,7 @@ function showStep(step, detail, retry = false) {
 function swingPractice(on) {
   stopGesture();
   practicing = on;
+  spot = null;
   lesson = null;
   replay = false;
   if (on) showStep('lane');
@@ -113,24 +123,31 @@ $('practice').onclick = () => swingPractice(!practicing);
 $('practice-back').onclick = () => swingPractice(false);
 laneButtons.forEach((button, index) => {
   button.onclick = () => {
-    if (activePointer !== null) return;
+    if (activePointer !== null || (!practicing && rackLane !== null)) return;
     selectedLane = clamp(selectedLane + (index === 0 ? -1 : 1), 0, 3);
-    if (practicing && lesson === 'lane') showStep('hold');
+    spot = null;
+    if (practicing && lesson === 'lane') showStep('spot');
     refreshControls();
     transmit(true);
   };
 });
-$('free-aim').onchange = () => {
-  refreshControls();
-  $('hint').textContent = freeAim()
-    ? mode === 'motion'
-      ? 'Tilt to aim, then hold and swing.'
-      : 'Drag to aim, then hold and release BOWL.'
-    : mode === 'motion'
-      ? 'Choose a lane, then hold and swing.'
-      : 'Choose a lane, then hold and release BOWL.';
-  transmit(true);
-};
+const spotLabels = ['Edge', 'Left', 'Centre', 'Right', 'Edge'];
+const spotButtons = releaseSpots.map((name, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'quiet';
+  button.setAttribute('aria-label', 'Release ' + name.toLowerCase());
+  button.textContent = spotLabels[index];
+  button.onclick = () => {
+    if (button.disabled) return;
+    spot = index;
+    if (practicing && ['lane', 'spot'].includes(lesson)) showStep('hold');
+    refreshControls();
+    transmit(true);
+  };
+  return button;
+});
+$('spot-buttons').append(...spotButtons);
 function replaySwing(phase) {
   const step = missedStep(phase);
   const detail = {
@@ -153,11 +170,10 @@ function send(type, data = {}) {
   }
 }
 function transmit(force = false) {
-  $('aim-dot').style.left = aim * 100 + '%';
   const now = performance.now();
   if ((force || now - lastSend > 31) && (connection?.dataChannel?.bufferedAmount ?? 0) < 1100) {
     if (!practicing) {
-      send('aim', { x: aim, y: 0.5 + swing * 0.47, lane: freeAim() ? null : selectedLane });
+      send('aim', { x: 0.5, y: 0.5 + swing * 0.47, lane: currentLane(), spot });
     }
     lastSend = now;
   }
@@ -249,6 +265,12 @@ function dial() {
         status('The code was rejected or another phone is paired.');
       }
       if (msg.type === 'bowling-state') updateStage(msg.value);
+      if (msg.type === 'bowling-frame') {
+        const { roll, lane } = msg.value ?? {};
+        frameRoll = roll === 2 ? 2 : 1;
+        rackLane = Number.isInteger(lane) && lane >= 0 && lane < 4 ? lane : null;
+        refreshControls();
+      }
       if (
         msg.type === 'bowling-draw' &&
         drawID !== null &&
@@ -261,7 +283,9 @@ function dial() {
       }
       if (msg.type === 'bowling-release' && rollReply !== null && msg.value?.draw === rollReply) {
         clearRollReply();
+        if (msg.value.accepted) spot = null;
         updateStage(msg.value.stage);
+        transmit(true);
         status(
           msg.value.accepted
             ? 'Roll accepted.'
@@ -277,7 +301,9 @@ function dial() {
         }
       }
       if (msg.type === 'impact' && $('vibrate').checked)
-        navigator.vibrate?.(msg.value === 'strike' ? [25, 40, 60] : 22);
+        navigator.vibrate?.(
+          msg.value === 'strike' ? [25, 40, 60] : msg.value === 'spare' ? [34, 50, 34] : 22,
+        );
     });
     conn.on('error', () => lose(gen));
     conn.on('close', () => lose(gen));
@@ -389,29 +415,14 @@ addEventListener(
   'deviceorientation',
   (e) => {
     if (![e.beta, e.gamma].some(Number.isFinite)) return;
-    sample = orientationVector(
-      Number.isFinite(e.alpha) ? e.alpha : 0,
-      Number.isFinite(e.beta) ? e.beta : 0,
-      Number.isFinite(e.gamma) ? e.gamma : 0,
-    );
-    sample.hasHeading = Number.isFinite(e.alpha);
+    sample = { beta: asRadians(e.beta ?? 0), gamma: asRadians(e.gamma ?? 0) };
     orientationAt = performance.now();
     if (mode !== 'motion') return;
     if (!neutral) calibrate();
     if (!neutral) return;
     if (!neutral.hasOrientation && activePointer === null) {
       neutral.hasOrientation = true;
-      neutral.sample = sample;
       $('sensor').textContent = 'Motion release ready';
-    }
-    if (freeAim() && !practicing && neutral.sample) {
-      const sensitivity = Number($('sensitivity').value);
-      const target =
-        sample.hasHeading && neutral.sample.hasHeading
-          ? relativeAim(sample, neutral.sample, neutral.angle, sensitivity)
-          : clamp(0.5 + (sample.gamma - neutral.sample.gamma) * sensitivity * 0.82, 0.01, 0.99);
-      aim += (($('invert').checked ? 1 - target : target) - aim) * 0.28;
-      transmit();
     }
     if (neutral.hasOrientation) {
       const [tilt, bank] = angles(sample, neutral.angle);
@@ -511,14 +522,13 @@ function calibrate() {
   }
   stopGesture();
   const heading = now - orientationAt <= 2600 ? sample : null;
-  neutral = { sample: heading, angle: screenAngle(), hasOrientation: Boolean(heading) };
-  aim = 0.5;
+  neutral = { angle: screenAngle(), hasOrientation: Boolean(heading) };
   if (!practicing) resetLesson();
   else if (lesson !== 'lane') showStep('hold');
   refreshControls();
   transmit(true);
   $('sensor').textContent = heading ? 'Motion release ready' : 'Motion release ready · acceleration';
-  $('hint').textContent = 'Choose a lane. Hold BOWL and swing gently back, then forward.';
+  $('hint').textContent = 'Choose a lane and a release spot. Hold BOWL and swing back, then forward.';
   status(practicing ? 'Motion ready for practice.' : 'Motion ready. Your next roll goes to the game.');
 }
 function resetLesson() {
@@ -532,34 +542,12 @@ $('touch').onclick = () => {
   mode = 'touch';
   neutral = null;
   $('calibrate').disabled = true;
-  if (practicing && lesson !== 'lane') showStep('hold');
+  if (practicing && !['lane', 'spot'].includes(lesson)) showStep('hold');
   else if (!practicing) resetLesson();
   refreshControls();
   $('sensor').textContent = 'Touch release';
-  $('hint').textContent = freeAim()
-    ? 'Drag to aim, then hold and release BOWL.'
-    : 'Choose a lane, then hold and release BOWL.';
+  $('hint').textContent = 'Choose a lane and release spot, then hold and release BOWL.';
   status('Touch controls enabled.');
-};
-function touchAim(e) {
-  const rect = preview.getBoundingClientRect();
-  aim = clamp((e.clientX - rect.left) / rect.width, 0.01, 0.99);
-  transmit();
-}
-preview.onpointerdown = (e) => {
-  if (mode === 'touch' && freeAim() && !practicing) {
-    preview.setPointerCapture(e.pointerId);
-    touchAim(e);
-  }
-};
-preview.onpointermove = (e) => {
-  if (preview.hasPointerCapture(e.pointerId)) touchAim(e);
-};
-preview.onpointerup = (e) => {
-  if (preview.hasPointerCapture(e.pointerId)) {
-    touchAim(e);
-    transmit(true);
-  }
 };
 bowl.onpointerdown = (e) => {
   if (bowl.disabled || activePointer !== null || (e.button !== undefined && e.button !== 0)) return;
@@ -568,7 +556,7 @@ bowl.onpointerdown = (e) => {
   activePointer = e.pointerId;
   heldAt = performance.now();
   if (!practicing) {
-    drawID = send('draw', { lane: freeAim() ? null : selectedLane });
+    drawID = send('draw', { lane: currentLane(), spot });
     if (drawID === null) {
       stopGesture(false);
       return;
@@ -614,8 +602,8 @@ bowl.onpointerup = (e) => {
     resetLesson();
     $('hint').textContent =
       mode === 'motion'
-        ? 'Choose a lane, then hold and swing.'
-        : 'Choose a lane, then hold and release BOWL.';
+        ? 'Choose a lane and release spot, then hold and swing.'
+        : 'Choose a lane and release spot, then hold and release BOWL.';
   }
 };
 bowl.onpointercancel = bowl.onlostpointercapture = (e) => {
