@@ -4,6 +4,7 @@ export const WIDTH = 5.3,
   RADIUS = 0.125;
 const GRAVITY = 13,
   STEP = 1 / 120;
+const POWER_GRACE = 0.06;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const approach = (value, goal, difference) => value + clamp(goal - value, -difference, difference);
 
@@ -82,12 +83,23 @@ export class Rally {
     const latency = clamp(input.latency || 0, 0, 0.15);
     const t = this.time - latency;
     if (t < this.deliveredAt) return false;
-    if (this.ball.z - this.ball.vz * latency > this.pip.z + this.contactReach) {
+    const onsetZ = this.ball.z - this.ball.vz * latency;
+    if (onsetZ > this.pip.z + this.contactReach) {
       this.listener('timing', { label: 'Late' });
       return false;
     }
-    this.pending = { ...input, t };
+    this.pending = {
+      ...input,
+      t,
+      onsetZ,
+      powerUntil: input.gesture === undefined ? this.time : this.time + POWER_GRACE,
+    };
     return true;
+  }
+  refineSwing({ gesture, power, spin, stroke }) {
+    const pending = this.pending;
+    if (!pending || gesture !== pending.gesture || this.time >= pending.powerUntil) return;
+    Object.assign(pending, { power, spin, stroke, powerUntil: this.time });
   }
   get contactReach() {
     return this.mode.window * 1.45 * (this.settings.assist ? 1.2 : 1);
@@ -132,8 +144,7 @@ export class Rally {
   }
   contact(input) {
     const b = this.ball;
-    const inputPosition = b.z - b.vz * Math.min(0.2, this.time - input.t);
-    const timing = clamp(1 - Math.abs(inputPosition - this.pip.z) / (2.65 * this.mode.window), 0, 1);
+    const timing = clamp(1 - Math.abs(input.onsetZ - this.pip.z) / (2.65 * this.mode.window), 0, 1);
     const type = input.stroke === 'smash' && b.y < 1.12 ? 'forehand' : input.stroke;
     const power = clamp(input.power * 0.8 + timing * 0.14 + Math.abs(b.vz) * 0.008, 0, 1);
     const assistance = this.settings.assist ? 0.53 : 1.12;
@@ -150,7 +161,7 @@ export class Rally {
     this.chain++;
     this.graded = false;
     this.contactInfo = { type, power, timing, chain: this.chain };
-    this.listener('hit', this.contactInfo);
+    this.listener('hit', { ...this.contactInfo, windup: input.windup });
   }
   miss(reason) {
     this.listener('miss', { reason, chain: this.chain });
@@ -167,6 +178,11 @@ export class Rally {
     }
     const b = this.ball;
     if (this.phase === 'incoming') {
+      const pending = this.pending;
+      if (pending?.windup !== undefined) {
+        if (this.time >= pending.powerUntil) this.contact(pending);
+        return;
+      }
       const wanted = clamp(intercept(b, this.pip.z), -5.05, 5.05);
       this.pip.x = approach(this.pip.x, wanted, dt * 8.5);
       this.ai.x = approach(this.ai.x, 0, dt * 2.7);
@@ -182,9 +198,12 @@ export class Rally {
         (this.hitWindow ||
           (b.z > this.pip.z &&
             b.z < this.pip.z + this.contactReach + 0.85 &&
-            this.withinWindow(b.z - b.vz * (this.time - this.pending.t))));
+            this.withinWindow(this.pending.onsetZ)));
       if (inReach && Math.abs(b.x - this.pip.x) < 1.72) {
-        this.contact(this.pending);
+        if (this.time < pending.powerUntil) {
+          pending.windup = this.time;
+          this.listener('windup', { type: pending.stroke });
+        } else this.contact(pending);
         return;
       }
       const missReach = this.mode.gentle ? Math.max(2.05, this.contactReach + 0.25) : 2.05;

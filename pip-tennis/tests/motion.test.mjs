@@ -4,12 +4,16 @@ import { orientation, relativeAim, SwingDetector } from '../js/motion.js';
 
 function simulate(events, gentle = false) {
   const shots = [];
-  const detector = new SwingDetector((shot) => shots.push(shot));
+  const detector = new SwingDetector(
+    () => {},
+    (shot) => shots.push(shot),
+  );
   let time = 0;
   for (const [x, y, aim, dt = 16] of events) {
     time += dt;
     detector.feed({ time, aim, gentle, event: { acceleration: { x, y, z: 0 } } });
   }
+  detector.reset();
   return shots;
 }
 const gesture = (x, y, aim) => [
@@ -64,6 +68,46 @@ test('Learning Rally accepts a short, gentle flick and preserves its starting ai
   assert.equal(shot.power, 0.26);
   assert.equal(shot.stroke, 'forehand');
   assert.equal(simulate([flick[0], ...flick.slice(2)], true).length, 0);
+});
+
+test('the second confirming sample registers the swing before the power peak arrives', () => {
+  const events = [];
+  const detector = new SwingDetector(
+    (shot) => events.push(['start', shot]),
+    (shot) => events.push(['power', shot]),
+  );
+  const feed = (time, x, aim) =>
+    detector.feed({ time, aim, gentle: true, event: { acceleration: { x, y: 0, z: 0 } } });
+  feed(0, 1.35, -2 / 3);
+  assert.equal(events.length, 0);
+  feed(16, 1.5, 2 / 3);
+  assert.deepEqual(
+    events.map(([type]) => type),
+    ['start'],
+  );
+  const start = events[0][1];
+  assert.equal(start.x, -2 / 3);
+  assert.equal(start.age, 16);
+  feed(32, 12, 2 / 3);
+  feed(48, 0, 2 / 3);
+  assert.deepEqual(
+    events.map(([type]) => type),
+    ['start', 'power'],
+  );
+  const power = events[1][1];
+  assert.equal(power.x, start.x);
+  assert.ok(power.power > start.power);
+  detector.reset();
+});
+
+test('the power stage finishes even if no more sensor samples arrive', async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  const detector = new SwingDetector(() => {}, resolve);
+  for (const time of [0, 16])
+    detector.feed({ time, aim: 0, event: { acceleration: { x: 3, y: 0, z: 0 } } });
+  const shot = await promise;
+  assert.equal(shot.x, 0);
+  assert.ok(shot.power > 0.26);
 });
 
 test('aim calibrates across heading wrap and works without a compass', () => {

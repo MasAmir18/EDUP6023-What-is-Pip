@@ -1,8 +1,8 @@
 import { questions, shuffle, drawClue } from '../../pip-archery/js/levels.js?v=5';
 import { Audio } from '../../pip-archery/js/audio.js';
-import { HostLink } from '../../pip-archery/js/link.js?tennis=1';
+import { HostLink } from '../../pip-archery/js/link.js?tennis=2';
 import { balls, courts, modes, rackets, trails } from './courts.js?v=2';
-import { Rally, WIDTH, clamp } from './rally.js?v=2';
+import { Rally, WIDTH, clamp } from './rally.js?v=3';
 import { CourtView } from './scene.js';
 import { submitScore } from './scoreboard.js';
 
@@ -74,7 +74,7 @@ let labels = [],
 const host = new HostLink(
   pairState,
   pairedInput,
-  new URL('../controller.html?v=2', import.meta.url),
+  new URL('../controller.html?v=3', import.meta.url),
   false,
   true,
 );
@@ -82,6 +82,7 @@ const host = new HostLink(
 document.body.classList.toggle('embedded', window.parent !== window);
 function open(id) {
   if (dialog?.open) dialog.close();
+  if (rally?.pending?.gesture !== undefined) rally.pending = null;
   dialog = byId(id);
   if (id === 'pair') {
     host.start();
@@ -323,8 +324,11 @@ function onRally(type, data) {
     case 'timing':
       feedback(data.label + ' swing', 'Swing while the timing bar is green.', 'miss');
       break;
-    case 'hit':
+    case 'windup':
       ui.hit = { type: data.type, at: rally.time };
+      break;
+    case 'hit':
+      ui.hit = { type: data.type, at: data.windup ?? rally.time };
       if (data.type === 'smash' || data.power > 0.84) ui.smash = 0.44;
       stats.returns++;
       stats.longest = Math.max(stats.longest, data.chain);
@@ -662,7 +666,7 @@ function sendState() {
   const signature = [stage, ready, gentle, zoneCount].join(':');
   if (signature === stateSent) return;
   stateSent = signature;
-  host.event('tennis-state', { stage, ready, gentle, zoneCount });
+  host.event('tennis-state', { stage, ready, gentle, zoneCount, swingUpdates: true });
 }
 function pairedInput(type, data) {
   if (type === 'aim') {
@@ -673,15 +677,21 @@ function pairedInput(type, data) {
     aim(0);
     return;
   }
-  if (type === 'lost' && playable()) {
-    rally.pending = null;
-    open('pair');
+  if (type === 'disconnect' || type === 'lost') {
+    const interrupted = type === 'lost' && playable();
+    if (interrupted || rally?.pending?.gesture !== undefined) rally.pending = null;
+    if (interrupted) open('pair');
+    return;
+  }
+  if (type === 'swing-power') {
+    if (playable()) rally.refineSwing(data);
     return;
   }
   if (type === 'swing') {
     const accepted = playable() && rally.swing(data);
     if (accepted) aim(data.aim);
-    host.event('tennis-swing', { accepted });
+    host.event('tennis-swing', { accepted, gesture: data.gesture });
+    if (accepted) sendState();
   }
 }
 document.addEventListener('visibilitychange', () => {

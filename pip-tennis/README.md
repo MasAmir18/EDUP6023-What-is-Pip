@@ -14,6 +14,8 @@ With the mouse, point and click where you want the ball to go. On a touchscreen,
 
 A valid first bounce scores the word printed in the zone where the ball lands. Net, out-of-bounds, and missed returns keep the current clue in play. A correct word earns 100 grammar points regardless of shot strength. Perfect returns, streaks, and Grammar Smashes earn extra points on correct answers. The results keep grammar accuracy and sporting metrics visible separately.
 
+In Motion mode, **Swing detected** appears as soon as the phone confirms the movement. The game judges timing from when the flick began and uses the next few sensor readings to measure power.
+
 ## GitHub Pages and Google Sites
 
 GitHub Pages runs the repository’s existing **Deploy static content to Pages** workflow on pushes to the default branch. Keep the `pip-tennis/` and `pip-archery/` directories together so Tennis can use the shared Pip artwork, clue illustrations, and pairing code. The phone requires HTTPS for motion sensor access. Local desktop development works with `python3 -m http.server 8123` from the repository root.

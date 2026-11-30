@@ -98,7 +98,7 @@ test('power changes bounce depth with the same horizontal aim', () => {
   );
   const contact = (power) => {
     r.ball = { x: 0, y: 1.6, z: 8.6, vz: 12 };
-    r.contact({ ...shot(0, power), t: r.time });
+    r.contact({ ...shot(0, power), onsetZ: r.ball.z });
     const result = {};
     until(
       r,
@@ -145,4 +145,52 @@ test('Learning Rally shows a longer timing cue and buffers a gentle swing before
   const [, bounce] = events.find(([event]) => event === 'answer');
   assert.equal(bounce.index, 0);
   assert.equal(bounce.index, targetZone(bounce.x, bounce.z, 3));
+});
+
+test('a confirmed phone swing begins at contact and a later power sample cannot move its aim or timing', () => {
+  const events = [];
+  const r = new Rally(
+    courts[0],
+    modes[0],
+    { speed: 0.95, assist: true },
+    (type, data) => events.push([type, data]),
+    () => 0.5,
+  );
+  until(r, () => r.hitWindow && r.ball.z >= r.pip.z);
+  const latency = 0.026;
+  const timing = 1 - Math.abs(r.ball.z - r.ball.vz * latency - r.pip.z) / (2.65 * r.mode.window);
+  assert.equal(r.swing({ ...shot(-2 / 3, 0.26), gesture: 20, latency }), true);
+  until(r, () => events.some(([type]) => type === 'windup'));
+  assert.equal(r.phase, 'incoming');
+  r.refineSwing({ ...shot(2 / 3, 0.5), gesture: 19 });
+  assert.equal(r.pending.power, 0.26);
+  r.refineSwing({ ...shot(2 / 3, 1), gesture: 20 });
+  r.refineSwing({ ...shot(2 / 3, 0), gesture: 20 });
+  until(r, () => events.some(([type]) => type === 'answer'));
+  const [, bounce] = events.find(([type]) => type === 'answer');
+  assert.equal(bounce.index, 0);
+  assert.ok(bounce.power >= 0.86);
+  assert.equal(bounce.timing, timing);
+  assert.equal(events.filter(([type]) => type === 'hit').length, 1);
+});
+
+test('a missing power update launches once with the initial power after a bounded wait', () => {
+  const hits = [];
+  const r = new Rally(
+    courts[0],
+    modes[0],
+    { speed: 0.95, assist: true },
+    (type, data) => {
+      if (type === 'hit') hits.push(data);
+    },
+    () => 0.5,
+  );
+  until(r, () => r.hitWindow && r.timing > 0.9);
+  const began = r.time;
+  assert.equal(r.swing({ ...shot(2 / 3, 0.26), gesture: 1 }), true);
+  until(r, () => r.phase === 'outgoing');
+  assert.ok(r.time - began < 0.075);
+  r.refineSwing({ ...shot(-2 / 3, 1), gesture: 1 });
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0].power < 0.5);
 });

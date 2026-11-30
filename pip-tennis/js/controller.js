@@ -1,11 +1,11 @@
 import { makePeer, PROTOCOL, sessionPattern, freshToken } from '../../pip-archery/js/link.js?tennis=1';
-import { SwingDetector, orientation, relativeAim } from './motion.js?v=2';
+import { SwingDetector, orientation, relativeAim } from './motion.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const parameters = new URLSearchParams(location.search);
 const roomPattern = /^[a-zA-Z0-9_-]{1,120}$/;
 const client = freshToken();
-const detector = new SwingDetector(sendSwing);
+const detector = new SwingDetector(startMotionSwing, finishMotionSwing);
 let room,
   token,
   peer,
@@ -28,6 +28,8 @@ let pose = null,
   lastAim = -Infinity,
   lastShot = -Infinity,
   stage = 'menu',
+  swingUpdates = false,
+  motionGesture = null,
   gentle = false,
   zoneCount = 0,
   zone = 0,
@@ -156,6 +158,8 @@ function receive(msg) {
     rtt = 0;
     ping();
     stage = 'menu';
+    swingUpdates = false;
+    motionGesture = null;
     return;
   }
   if (state !== 'connected') return;
@@ -170,10 +174,12 @@ function receive(msg) {
     const previousCount = zoneCount;
     const usedButtons = buttonsAim();
     stage = msg.value?.stage || 'menu';
+    swingUpdates = msg.value?.swingUpdates === true;
     gentle = msg.value?.gentle === true;
     zoneCount = [3, 4].includes(msg.value?.zoneCount) ? msg.value.zoneCount : 0;
     if (stage !== previousStage) {
       detector.reset();
+      motionGesture = null;
       if (stage === 'incoming') cued = false;
     }
     if (buttonsAim() !== usedButtons || zoneCount !== previousCount) {
@@ -199,6 +205,7 @@ function receive(msg) {
         }[stage] || 'Ready for the next match';
   }
   if (msg.type === 'tennis-swing' && msg.value?.accepted === false && stage === 'incoming') {
+    if (msg.value.gesture === motionGesture) motionGesture = null;
     $('last-shot').textContent = 'Swing when Strike now appears.';
   }
 }
@@ -372,18 +379,38 @@ function onOrientation(e) {
   }
   if (now - lastMotion > 180) sample(null, pose, now);
 }
-function sendSwing(shot) {
-  if (state !== 'connected' || document.hidden) return;
-  lastShot = performance.now();
+function showShot(shot) {
   $('swing-power').value = shot.power;
   const name = shot.stroke.charAt(0).toUpperCase() + shot.stroke.slice(1);
+  const message = name + ' · ' + Math.round(shot.power * 100) + '% power';
+  $('last-shot').textContent = $('practice').open ? message + ' · Practice' : message;
+}
+function startMotionSwing(shot) {
+  motionGesture = null;
+  lastShot = performance.now();
+  $('swing-power').value = shot.power;
+  $('last-shot').textContent = 'Swing detected';
+  if ($('practice').open || !swingUpdates || stage !== 'incoming') return;
+  const gesture = seq + 1;
+  if (send('swing-start', { ...shot, latency: rtt })) motionGesture = gesture;
+}
+function finishMotionSwing(shot) {
+  if (state !== 'connected' || document.hidden) return;
   if ($('practice').open) {
-    $('last-shot').textContent = name + ' detected · Practice';
-  } else if (stage === 'incoming' && send('swing', { ...shot, latency: rtt })) {
-    $('last-shot').textContent = name + ' · ' + Math.round(shot.power * 100) + '% power';
-  } else {
-    $('last-shot').textContent = 'Wait for the incoming ball.';
+    showShot(shot);
+  } else if (!swingUpdates) {
+    sendSwing(shot);
+  } else if (motionGesture !== null) {
+    const gesture = motionGesture;
+    motionGesture = null;
+    const { power, spin, stroke } = shot;
+    if (send('swing-power', { gesture, power, spin, stroke })) showShot(shot);
   }
+}
+function sendSwing(shot) {
+  if (state !== 'connected' || document.hidden) return;
+  if (stage === 'incoming' && send('swing', { ...shot, latency: rtt })) showShot(shot);
+  else $('last-shot').textContent = 'Wait for the incoming ball.';
 }
 function resetAim() {
   zero = pose?.slice() || null;

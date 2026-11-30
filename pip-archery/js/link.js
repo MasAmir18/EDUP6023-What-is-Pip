@@ -10,6 +10,20 @@ export const makePeer = () =>
 export const sessionPattern = /^[a-f0-9]{24}$/;
 export const freshToken = id;
 
+function swingSample(msg) {
+  if (
+    !Number.isFinite(msg.power) ||
+    !Number.isFinite(msg.spin) ||
+    !['forehand', 'backhand', 'lob', 'smash'].includes(msg.stroke)
+  )
+    return null;
+  return {
+    power: Math.min(1, Math.max(0, msg.power)),
+    spin: Math.min(1, Math.max(-1, msg.spin)),
+    stroke: msg.stroke,
+  };
+}
+
 export class HostLink {
   constructor(
     update,
@@ -160,21 +174,27 @@ export class HostLink {
             ? { power: Math.min(1, Math.max(0, msg.power)), spin: Math.min(1, Math.max(-1, msg.spin)) }
             : undefined;
         this.input(msg.type, this.shotReplies ? { draw: msg.draw, shot } : shot);
-      } else if (
-        this.acceptSwings &&
-        msg.type === 'swing' &&
-        [msg.x, msg.power, msg.spin, msg.age, msg.latency].every(Number.isFinite) &&
-        msg.age >= 0 &&
-        msg.age <= 360 &&
-        ['forehand', 'backhand', 'lob', 'smash'].includes(msg.stroke)
-      ) {
+      } else if (this.acceptSwings && (msg.type === 'swing' || msg.type === 'swing-start')) {
+        const sample = swingSample(msg);
+        if (
+          !sample ||
+          ![msg.x, msg.age, msg.latency].every(Number.isFinite) ||
+          msg.age < 0 ||
+          msg.age > 360 ||
+          msg.latency < 0
+        )
+          return;
         this.input('swing', {
+          ...sample,
           aim: Math.min(1, Math.max(-1, msg.x)),
-          power: Math.min(1, Math.max(0, msg.power)),
-          spin: Math.min(1, Math.max(-1, msg.spin)),
-          latency: Math.min(0.15, Math.max(0, msg.age + msg.latency / 2) / 1000),
-          stroke: msg.stroke,
+          latency: Math.min(0.15, (msg.age + msg.latency / 2) / 1000),
+          ...(msg.type === 'swing-start' ? { gesture: msg.seq } : {}),
         });
+      } else if (this.acceptSwings && msg.type === 'swing-power') {
+        const sample = swingSample(msg);
+        if (!sample || !Number.isSafeInteger(msg.gesture) || msg.gesture < 1 || msg.gesture >= msg.seq)
+          return;
+        this.input('swing-power', { ...sample, gesture: msg.gesture });
       } else if (msg.type === 'recenter') {
         this.input('recenter');
       }
